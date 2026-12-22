@@ -24,7 +24,7 @@ official docs before acting on them in a different major.
 
 As of mid-2026 (verify: https://nextjs.org/docs/app/guides/upgrading/version-16):
 
-- Current major is **Next.js 16** (16.3.x; 16.3.3 of 2026-08-25 fixed two critical
+- Current major is **Next.js 16** (16.5.3 as of 2026-12; 16.3.3 of 2026-08-25 fixed two critical
   unauthenticated RCEs — one patch *disables AVIF image optimization*, a behavior
   change inside a patch version; the Windows filesystem CVE has no workaround —
   so audit the installed *patch*, not just the major, before signing off
@@ -48,13 +48,19 @@ As of Next.js 16, `next lint` and the `eslint` key in `next.config` are
 **removed**, and `next build` **no longer runs linting**
 (verify: https://nextjs.org/docs/app/api-reference/config/eslint).
 
-- Install: `npm i -D eslint eslint-config-next`.
+- Install: `npm i -D eslint eslint-config-next`. ESLint 10 needs `eslint-config-next`
+  >= 16.4.0; some plugins inside it do not list ESLint 10 as a peer yet, so strict
+  peer resolution may refuse the install.
+- **TypeScript 7 breaks the config at load time**: typescript-eslint still needs the 6.x
+  compiler API. Alias both, and `tsc` stays native 7 while the linter gets 6:
+  `"typescript": "npm:@typescript/typescript6@6.0.2"` and
+  `"@typescript/native": "npm:typescript@7.1.2"` (same doc, "With TypeScript 7").
 - Use **flat config** (`eslint.config.mjs`). `@next/eslint-plugin-next`
   defaults to flat config; ESLint v10 drops legacy `.eslintrc`.
 - Migrate an old setup with `npx @next/codemod@canary next-lint-to-eslint-cli .`
   — it rewrites `package.json` and creates `eslint.config.mjs` but **never
   touches CI**, and fails on `.eslintrc.cjs` projects.
-- Wire `"lint": "eslint ."` into `package.json` and CI yourself — nothing runs
+- Wire `"lint": "eslint . --max-warnings=0"` into `package.json` and CI yourself — nothing runs
   it for you anymore; a pipeline that only runs `next build` reports green with
   nothing linted.
 

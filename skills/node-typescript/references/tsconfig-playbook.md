@@ -123,6 +123,10 @@ Why these flags:
   it (https://www.typescriptlang.org/tsconfig/isolatedDeclarations.html). If
   the burden is too high for an existing codebase, drop this one flag and keep
   the rest.
+- `erasableSyntaxOnly: true` — the compiler rejects enums, parameter properties and
+  namespaces with runtime code (type-only namespaces still compile). Not in the configs above because it breaks code that uses them; turn it
+  on for new code, and always when `node-lint`'s strict profile is in use (it backs
+  the `noEnum`/`noNamespace` lint rules so they cannot be suppressed away).
 - `noUncheckedIndexedAccess: true` — makes `arr[i]` / index-signature reads
   `T | undefined`. Highest-value strictness flag outside the `strict` family;
   not included in `strict` (verify:
@@ -324,8 +328,8 @@ reference; route there.
 
 ## tsgo / TypeScript 7 status
 
-As of September 2026: **TypeScript 7.0 is GA** (2026-07-08) and is what
-`npm install -D typescript` installs — the `tsc` binary *is* the native Go
+**`npm install -D typescript` installs 7.1.2** (2026-12-17); 7.0 went GA on
+2026-07-08. Since 7.0 the `tsc` binary *is* the native Go
 compiler, reported as often about 10x faster, with type-checking and CLI
 behavior made compatible with 6.0. TypeScript 6.0 (March 2026) is the last
 release built on the JavaScript codebase and stays supported as the fallback.
@@ -345,12 +349,18 @@ Dual-install pattern for tooling that still needs the 6.x API: alias
 `"typescript": "npm:@typescript/typescript6@^6.0.2"` (ships `tsc6`) and
 `"@typescript/native": "npm:typescript@^7.0.2"` for the real `tsc` — and note
 editors then resolve through the 6.x alias, so a type native 7 rejects can
-still look green in the IDE; CI on native 7 is the signal. Key caveat: a stable programmatic
-compiler API is not planned before TypeScript 7.1, so API-dependent tooling
-(type-aware lint plugins, custom transformers, some editor integrations) may
-need the `@typescript/typescript6` compatibility package in the interim.
-Nightlies now ship as `typescript@next` (7.1-dev); the `@typescript/native-preview`
+still look green in the IDE; CI on native 7 is the signal.
+
+**TypeScript 7.1** (2026-12-17, `latest` is 7.1.2) ships the first programmatic API of
+the native compiler: `typescript/sync`, `typescript/async`, `typescript/ast` and
+`typescript/fs` replace the old `ts` object, so a tool works on 7.x only once it has
+been ported. typescript-eslint 8.77 has not (`typescript <6.1.0`) and still needs the
+6.x alias; dependency-cruiser 18.9 has (`>=7.1.0`). Two changes can surface new errors
+on upgrade: updated DOM types in `lib.d.ts`, and stricter constraint checks on type
+parameters inside distributive conditional types. `target`/`lib` `es2026` are stable.
+Nightlies ship as `typescript@next` (7.2-dev); the `@typescript/native-preview`
 package (binary `tsgo`) is frozen at the 7.0 dev builds. Verify at use time:
-https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ and
+https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/,
+https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/ and
 https://github.com/microsoft/typescript-go. The tsconfig blocks above avoid
 everything 6.0 deprecated, so they are valid on 7.x as written.

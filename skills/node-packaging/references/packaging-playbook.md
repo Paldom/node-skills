@@ -34,8 +34,8 @@ As of mid-2026 (verify: https://nodejs.org/api/modules.html#loading-ecmascript-m
 |---|---|---|
 | 20.x | Unflagged from 20.19.0 | Line is **EOL** (2026-04-30) |
 | 22.x | Unflagged from 22.12.0; warning-free from 22.13.0 | Maintenance LTS until 2027-04 |
-| 24.x | Unflagged, warning-free | Active LTS |
-| 26.x | Stable (marked non-experimental in 25.4.0) | Current |
+| 24.x | Unflagged, warning-free | Maintenance LTS until 2028-04 |
+| 26.x | Stable (marked non-experimental in 25.4.0) | Active LTS until Oct 2027, EOL 2029-04-30 |
 | < 20.19, < 22.12 | **No** (flag required or absent) | Ship CJS if you support these |
 
 Release-line status above is as of mid-2026 (verify: https://github.com/nodejs/Release).
@@ -175,7 +175,7 @@ Mitigate, in order of preference:
 
 ## 4. Bundling: tsdown (tsup is unmaintained)
 
-As of mid-2026, tsup's own README says it "is not actively maintained anymore"
+As of 2026-12, tsup's own README still says it "is not actively maintained anymore"
 and recommends **tsdown** (Rolldown-based, an official Rolldown project) as the
 replacement (verify: https://github.com/egoist/tsup and https://tsdown.dev).
 tsdown 0.23 (2026-09-03) bundles an attw "profile" check; its release notes say the
@@ -184,7 +184,9 @@ still say `strict` — set `attw: { profile: "strict", level: "error" }` yoursel
 CommonJS consumers matter, and keep running `arethetypeswrong` on the packed
 tarball (the bundled gate does). tsup 8.5.1 is actively broken for TS 6/7
 declaration builds (it injects `baseUrl: "."` during DTS generation → `TS5101`,
-and `ignoreDeprecations` no longer exists on 7) — a hard reason to migrate.
+and `ignoreDeprecations` no longer exists on 7) — a hard reason to migrate. A
+tsup 9.0.0 exists (Node `^22.18 || ^24.11 || >=26`); whether it fixes the DTS
+problem is not re-checked here, and the README notice stands.
 Use tsdown for new packages; migrate existing tsup configs via its
 "Migrate from tsup" guide (https://tsdown.dev/guide/migrate-from-tsup).
 
@@ -238,7 +240,7 @@ Bundling policy for libraries:
   // is bundled with Node <= 24 but removed from Node 25+ distributions —
   // install it separately or rely on your PM's own check.
   // As of mid-2026 (verify: https://github.com/nodejs/corepack).
-  "packageManager": "pnpm@12.3.4",
+  "packageManager": "pnpm@12.30.1",
 
   // Bundler tree-shaking hint (webpack et al.). `false` = safe to drop unused
   // modules. List exceptions explicitly if any module has import side effects

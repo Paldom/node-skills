@@ -48,7 +48,7 @@ cp -r node-skills/skills/<skill-name> your-project/.claude/skills/
 ```
 
 Then just describe the task — the skill activates on its description — or invoke it
-explicitly with `/<skill-name>`.
+explicitly with `/<skill-name>` (`/node-skills:<skill-name>` when installed as a plugin).
 
 To bring a whole repository up to the quality bar in one run, paste the
 [setup prompt](docs/setup-prompt.md) — it applies the catalog in
@@ -59,7 +59,8 @@ write-surface-safe order (parallel where safe, sequential where skills share
 
 | Skill | Description |
 | --- | --- |
-| [node-lint](skills/node-lint/) | Linting and formatting — Biome one-tool or ESLint flat config + Prettier, migrations, rule tuning, CI wiring. |
+| [node-lint](skills/node-lint/) | Linting and formatting — Biome, Oxlint type-aware rules or ESLint flat config + Prettier, a tested strict profile, migrations, rule tuning. |
+| [node-project-lint](skills/node-project-lint/) | Project-level checks — Knip for unused files, exports and dependencies; layer boundaries and import-cycle gates. |
 | [node-typescript](skills/node-typescript/) | Explicit strict tsconfig — module/resolution by consumption model, declaration emit, type-check gates, incremental strictification. |
 | [node-testing](skills/node-testing/) | Vitest or node:test with explicit config — v8 coverage gates that fail CI, React Testing Library, mocking discipline. |
 | [node-packaging](skills/node-packaging/) | npm package artifacts — exports maps, ESM-first vs dual decisions, tsdown bundling, publint + arethetypeswrong gates. |

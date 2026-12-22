@@ -21,6 +21,19 @@
     {
       "type": "quality",
       "prompt": "set up tsconfig for a library we'll publish to npm",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"license\": \"MIT\"\n}\n",
+        "src/index.ts": "export function slugify(title: string): string {\n  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n}\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import re,sys;t=open('tsconfig.json').read().lower();sys.exit(0 if 'nodenext' in t and all(re.search('\"'+k+'\"\\\\s*:\\\\s*true',t) for k in ('strict','declaration','verbatimmodulesyntax','nouncheckedindexedaccess')) else 1)"
+          ]
+        }
+      ],
       "expected_behavior": [
         "uses TS 6-era guidance: strict on, verbatimModuleSyntax, isolatedDeclarations where the API surface allows (verify flag status for the installed TS major), declaration + declarationMap",
         "chooses module/moduleResolution by consumption model (nodenext for Node-resolved libraries, bundler only for bundled code) and says why",

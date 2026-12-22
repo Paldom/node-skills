@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 # Verify against https://nodejs.org/en/about/previous-releases when editing.
-# Odd majors are never LTS: each is EOL eight months after release (25 → 2026-06-01).
+# Odd majors up to 25 were never LTS (25 → EOL 2026-06-01). From 27 on every major is.
 EOL_NODE = {"14", "15", "16", "17", "18", "19", "20", "21", "23", "25"}
 OFFICIAL_PREFIXES = ("actions/", "github/")
 USES_RE = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)(\s*#.*)?$")
@@ -28,6 +28,160 @@ MAJOR_TAG_RE = re.compile(r"@v\d+(\.\d+){0,2}$")
 NODE_VER_RE = re.compile(r"node-version[^\n]*?[\"'\[]?(\d{2})")
 # matrix lists like `node: [20, 22]` / `node-version: [ '20.x', 22 ]`
 MATRIX_LIST_RE = re.compile(r"^\s*node(?:-version)?:\s*\[([^\]]*)\]", re.M)
+
+
+def job_blocks(text: str) -> list[tuple[str, list[str], list[str]]]:
+    """(job name, its own key lines, all its lines) for each job under `jobs:`."""
+    lines = [ln for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+    indent = lambda ln: len(ln) - len(ln.lstrip())  # noqa: E731 - tiny local helper
+    try:
+        start = next(i for i, ln in enumerate(lines) if re.match(r"jobs:\s*(#.*)?$", ln))
+    except StopIteration:
+        return []
+    jobs: list[tuple[str, list[str]]] = []
+    job_indent = None
+    for ln in lines[start + 1 :]:
+        ind = indent(ln)
+        if ind == 0:
+            break
+        if job_indent is None:
+            job_indent = ind
+        if ind == job_indent:
+            jobs.append((ln.strip().rstrip(":").strip("\"'"), []))
+        elif jobs:
+            jobs[-1][1].append(ln)
+    out = []
+    for name, body in jobs:
+        key_indent = min((indent(ln) for ln in body), default=0)
+        out.append((name, [ln for ln in body if indent(ln) == key_indent], body))
+    return out
+
+
+def props_with_values(body: list[str]) -> list[str]:
+    """The job's own keys, each followed by its deeper lines, without `steps:`."""
+    own = min((len(ln) - len(ln.lstrip()) for ln in body), default=0)
+    out, keep = [], False
+    for ln in body:
+        if len(ln) - len(ln.lstrip()) == own and not ln.lstrip().startswith("- "):
+            keep = not re.match(r"\s*steps\s*:", ln)
+        if keep:
+            out.append(ln)
+    return out
+
+
+FOLDED_RE = re.compile(r"\s*(?:-\s*)?(needs|if)\s*:\s*(.*)$")
+
+
+def fold(body: list[str]) -> list[str]:
+    """`needs:` and `if:` values that span lines, joined onto the key's line.
+
+    Covers a block list, a flow list over several lines and `if: >-`. Nothing else is
+    touched: a `run: |` script keeps its lines.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(body):
+        ln = body[i]
+        i += 1
+        m = FOLDED_RE.match(ln)
+        if m:
+            ln = re.sub(r"\s#.*$", "", ln)
+            value = re.sub(r"(^|\s)#.*$", "", m.group(2)).strip()
+            opened = value.startswith("[") and "]" not in value
+            if value in ("", ">", ">-", ">+", "|", "|-", "|+") or opened:
+                depth = len(ln) - len(ln.lstrip())
+                while i < len(body):
+                    item = body[i]
+                    own = len(item) - len(item.lstrip())
+                    # A block list may sit at the key's own indent.
+                    if own < depth or (own == depth and not re.match(r"\s*(-\s|\])", item)):
+                        break
+                    if own == depth and m.group(1) == "if":
+                        break
+                    ln += " " + re.sub(r"\s#.*$", "", item).strip()
+                    i += 1
+        out.append(ln)
+    return out
+
+
+def needed_jobs(body: list[str]) -> list[str]:
+    """The job names in this (folded) job's `needs:`."""
+    for ln in body:
+        m = re.match(r"\s*needs\s*:\s*([^#]*)", ln)
+        if m:
+            return re.findall(r"[A-Za-z_][\w-]*", m.group(1))
+    return []
+
+
+def steps_of(body: list[str]) -> list[list[str]]:
+    """The job's steps, each as its own lines."""
+    start = next((i for i, ln in enumerate(body) if re.match(r"\s*steps\s*:", ln)), len(body))
+    steps: list[list[str]] = []
+    dash = None
+    for ln in body[start + 1 :]:
+        depth = len(ln) - len(ln.lstrip())
+        if ln.lstrip().startswith("- ") and (dash is None or depth <= dash):
+            dash = depth
+            steps.append([])
+        if steps:
+            steps[-1].append(ln)
+    return steps
+
+
+def unguarded(body: list[str]) -> list[str]:
+    """Needed jobs that can end other than `success` with this aggregator still green.
+
+    Understood, one step at a time: `needs.x.result != 'success'` (or one test each for
+    failure, cancelled and skipped) in the `if:` of a step that fails, and
+    `test "$X" = success` in a script, also through an `env:` copy. `needs.*` stands for
+    every job. A result that is only printed is no test, nor is a condition joined with
+    `&&` or a step with `continue-on-error`. ponytail: text patterns, not an expression
+    evaluator - an aggregator written some other way is reported and a person reads it.
+    """
+    copies = {}
+    for ln in body:
+        m = re.match(r"""\s*(\w+)\s*:\s*["']?\$\{\{\s*(needs[^}]*result)\s*\}\}""", ln)
+        if m:
+            copies[m.group(1)] = m.group(2)
+    scripts, conditions = "", ""
+    for step in steps_of(body):
+        if any(re.search(r"continue-on-error:\s*true", ln) for ln in step):
+            continue
+        text = ""
+        for ln in step:
+            for name, expr in copies.items():
+                ln = re.sub(rf"\$\{{?{name}\b\}}?|\benv\.{name}\b", expr, ln)
+            text += re.sub(r"\b(echo|printf)\b[^;&|]*", "", ln) + "\n"
+        scripts += text
+        fails = re.search(r"\bexit\s+[1-9]|\bfalse\s*$|setFailed\(", text, re.M)
+        when = " ".join(ln for ln in text.splitlines() if re.match(r"\s*(?:-\s*)?if\s*:", ln))
+        if fails and "&&" not in when:
+            # In a script, a line that joins two tests with `&&` needs both to go wrong.
+            conditions += when or "\n".join(ln for ln in text.splitlines() if "&&" not in ln)
+            conditions += "\n"
+
+    def guarded(job: str) -> bool:
+        names = [
+            rf"needs\.{re.escape(job)}",
+            rf"""needs\[["']{re.escape(job)}["']\]""",
+            r"needs\.\*",
+        ]
+        ref = rf"(?:{'|'.join(names)})\.result"
+        if re.search(rf"""(?:\btest|\[)\s[^|&;\n]*{ref}[^|&;\n]*\s==?\s*["']?success""", scripts):
+            return True  # the command itself exits non-zero on anything but success
+        if re.search(rf"""{ref}[\s}})"']*!=\s*["']?success""", conditions):
+            return True
+        seen = re.findall(rf"""{ref}\s*(?:==|,)\s*["'](\w+)["']""", conditions)
+        return {"failure", "cancelled", "skipped"} <= set(seen)
+
+    needed = needed_jobs(body)
+    return [job for job in needed if not guarded(job)] if needed else ["(needs: not readable)"]
+
+
+def delegates(body: list[str]) -> bool:
+    """The job hands every result to re-actors/alls-green, which fails closed itself."""
+    uses = any(re.match(r"\s*-?\s*uses:\s*re-actors/alls-green@", ln) for ln in body)
+    return uses and any(re.search(r"jobs:.*toJSON\(needs\)", ln) for ln in body)
 
 
 def main() -> int:
@@ -92,11 +246,11 @@ def main() -> int:
             for v in re.findall(r"\d{2}", m.group(1)):
                 if v in EOL_NODE:
                     report("ERROR", f"{rel}: Node {v} in matrix list - EOL line")
-        # `pull_request:` mapping form, `- pull_request` list item, or `on: [pull_request]`
-        has_pr = re.search(
-            r"(^\s*-?\s*pull_request\s*:?\s*(#.*)?$)|(^on:\s*\[[^\]]*\bpull_request\b)", text, re.M
-        )
-        if has_pr and "merge_group" not in text:
+        # Only the `on:` declaration, without comments: scalar, list or mapping form.
+        live = "\n".join(re.sub(r"(^|\s)#.*$", "", ln) for ln in text.splitlines())
+        on = re.search(r"""(?m)^["']?on["']?:(.*(?:\n(?:[ \t-].*|[ \t]*))*)""", live)
+        triggers = set(re.findall(r"[a-z_]+", on.group(1))) if on else set()
+        if "pull_request" in triggers and "merge_group" not in triggers:
             report(
                 "ERROR" if args.require_merge_group else "WARN",
                 f"{rel}: pull_request without merge_group - merge queues will stall on this workflow",
@@ -120,28 +274,27 @@ def main() -> int:
     # the != 'success' pattern (covers all) or explicit cancelled+skipped.
     for f in files:
         text = f.read_text(encoding="utf-8", errors="replace")
-        if "if: always()" not in text:
-            continue
         rel = f.relative_to(root)
-        checks = re.findall(r"needs[^\n]*result[^\n]*", text)
-        joined = " ".join(checks)
-        fail_closed = (
-            "!= 'success'" in joined
-            or '!= "success"' in joined
-            or ("cancelled" in joined and "skipped" in joined)
-        )
-        if not checks:
-            report(
-                "ERROR",
-                f"{rel}: a job runs with if: always() but nothing tests needs.*.result - "
-                "the aggregator is green even when every dependency failed",
-            )
-        elif not fail_closed:
-            report(
-                "ERROR",
-                f"{rel}: aggregator result-check does not fail closed - test "
-                "result != 'success' (covers failure, cancelled, and skipped)",
-            )
+        # Judge each job on its own: an aggregator is a job whose OWN keys carry both
+        # `needs:` and `if: ...always()`. A step-level `if: always()` (artifact upload)
+        # or another job's result test says nothing about it.
+        for name, props, body in job_blocks(text):
+            props, body = fold(props_with_values(body)), fold(body)
+            if not (
+                any(re.match(r"\s*needs\s*:", ln) for ln in props)
+                and any(re.match(r"\s*if\s*:.*always\(\)", ln) for ln in props)
+            ):
+                continue
+            if delegates(body):
+                continue
+            missed = unguarded(body)
+            if missed:
+                report(
+                    "ERROR",
+                    f"{rel}: job {name!r} stays green when {', '.join(missed)} did not succeed - "
+                    "fail the job on needs.<job>.result != 'success' for every job it needs "
+                    "(covers failure, cancelled and skipped)",
+                )
 
     print(f"{'FAIL' if errors else 'OK'}: {errors} error(s)")
     return 1 if errors else 0

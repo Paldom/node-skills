@@ -21,6 +21,28 @@
     {
       "type": "quality",
       "prompt": "make this next.js app production-ready",
+      "files": {
+        "package.json": "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\"\n  },\n  \"dependencies\": {\n    \"next\": \"16.5.3\",\n    \"react\": \"19.2.0\",\n    \"react-dom\": \"19.2.0\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"6.0.3\"\n  }\n}\n",
+        "next.config.ts": "export default {};\n",
+        "app/layout.tsx": "export default function Layout({ children }: { children: React.ReactNode }) {\n  return <html lang=\"en\"><body>{children}</body></html>;\n}\n",
+        "app/page.tsx": "export default function Page() {\n  return <h1>Shop</h1>;\n}\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import glob,sys;t=''.join(open(f).read() for f in glob.glob('next.config.*'));sys.exit(0 if 'reactStrictMode' in t and 'typedRoutes' in t else 1)"
+          ]
+        },
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import glob,json,sys;p=json.load(open('package.json'));sys.exit(0 if 'eslint' in p.get('scripts',{}).get('lint','') and glob.glob('eslint.config.*') else 1)"
+          ]
+        }
+      ],
       "expected_behavior": [
         "audits the current next.config and applies hardening with rationale (strict mode, typed routes where stable, image config, output mode fit for the deploy target)",
         "uses eslint-config-next flat config for Next/RSC rules instead of generic lint setups",

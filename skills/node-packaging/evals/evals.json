@@ -21,6 +21,20 @@
     {
       "type": "quality",
       "prompt": "package this typescript library for npm",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"license\": \"MIT\",\n  \"engines\": {\n    \"node\": \">=22\"\n  },\n  \"scripts\": {\n    \"build\": \"tsc\",\n    \"typecheck\": \"tsc --noEmit\",\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"target\": \"es2024\",\n    \"module\": \"nodenext\",\n    \"strict\": true,\n    \"declaration\": true,\n    \"outDir\": \"dist\",\n    \"rootDir\": \"src\"\n  },\n  \"include\": [\"src\"]\n}\n",
+        "src/index.ts": "export function slugify(title: string): string {\n  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n}\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import json,sys;p=json.load(open('package.json'));e=p.get('exports',{});e=e.get('.',e) if isinstance(e,dict) else {};s=json.dumps(p.get('scripts',{}));sys.exit(0 if p.get('files') and './package.json' in json.dumps(p['exports']) and 'publint' in s+json.dumps(p.get('devDependencies',{})) else 1)"
+          ]
+        }
+      ],
       "expected_behavior": [
         "defaults to ESM-only for a new package (Node ^20.19/>=22.12 require(esm), Node 20 EOL) and offers dual format only when older-Node consumers are a stated requirement",
         "writes a correct exports map (types condition ordered first where relevant) and a files whitelist, engines field",

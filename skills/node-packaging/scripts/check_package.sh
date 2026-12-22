@@ -14,8 +14,8 @@ command -v npx >/dev/null 2>&1 || { echo "ERROR: npx (Node.js >= 18) required" >
 
 # Exact pins: the gate that teaches pinning must not float its own tooling.
 # Bump deliberately (check npm for the current release), keep the two in step with CI.
-PUBLINT_VERSION="0.3.24"
-ATTW_VERSION="0.18.5"
+PUBLINT_VERSION="0.3.25"
+ATTW_VERSION="0.18.6"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -25,7 +25,14 @@ if [ -n "$given" ]; then
   tarball="$given"
   echo "== using existing tarball $tarball =="
 else
-  if [ -f pnpm-lock.yaml ]; then pm=pnpm; elif [ -f yarn.lock ]; then pm=yarn; else pm=npm; fi
+  # The nearest lockfile upwards decides: a workspace member shares the root's.
+  pm=npm; up="$PWD"
+  while :; do
+    if [ -f "$up/pnpm-lock.yaml" ]; then pm=pnpm; break; fi
+    if [ -f "$up/yarn.lock" ]; then pm=yarn; break; fi
+    if [ -f "$up/package-lock.json" ] || [ -e "$up/.git" ] || [ "$up" = / ]; then break; fi
+    up="$(dirname "$up")"
+  done
   echo "== $pm pack (tarball contents) =="
   case "$pm" in
     pnpm) pnpm pack --pack-destination "$tmp" >"$tmp/pack.out" 2>&1 ;;

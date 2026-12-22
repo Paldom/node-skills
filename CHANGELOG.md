@@ -7,6 +7,88 @@ versioning: [SemVer](https://semver.org) on the plugin manifest
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+There is no 0.4.0: its tag was created by mistake and points at 0.3.0.
+
+A new skill, a strict lint profile, stricter checkers, and a currency pass over every
+playbook (December 2026). The lint content is based on a research run on what linters catch,
+what they miss and how teams enforce them; version claims were checked against the npm
+registry and the tools' own documentation, and the configurations were run.
+
+### Added
+- **`node-project-lint`** - checks that need the whole import graph: Knip for unused
+  files, exports and dependencies, layer boundaries, import-cycle gates, baselines. Its
+  checker flags dependency-cruiser next to TypeScript 7.0.x, where it reads zero modules
+  and reports success (7.1 works).
+- `node-lint`, strict profile (`references/strict-profile.md`): complexity and length
+  limits, `any`/enum/namespace bans, naming, import hygiene and test rules for Biome; an
+  Oxlint typed-only layer for `no-unsafe-*` and exhaustive switches; an ESLint parity
+  table with the gaps stated.
+- `node-lint`, agent hooks (`references/agent-hooks.md`, `assets/hooks/`): lint the edited
+  file read-only on every write, and hold the end of a turn until `lint` and `typecheck`
+  pass - one retry, then a visible "NOT verified" release.
+- `node-lint`, three things a green lint hides: a finding that went quiet is not a fixed
+  bug (say what the failing path must do, then test it); ESLint's suppression file counts
+  per file and rule, so swapping one finding for another passes; and `eslint-plugin-react`,
+  `-import` and `-jsx-a11y` still stop at ESLint 9 in their peer ranges.
+
+### Changed
+- `node-lint`: the Biome starter names `noFloatingPromises` and `noMisusedPromises`,
+  because the `types` domain does not enable them and an un-awaited promise passed. `lint`
+  is one read-only gate that also fails on formatting. ESLint uses `strictTypeChecked`;
+  legacy backlogs use bulk suppressions instead of weaker presets.
+- `node-lint/scripts/check_lint_setup.py`: recognises Oxlint, warns when `lint` does not
+  gate formatting, and `--strict` fails when the strict floor is missing.
+- `node-typescript`: TypeScript 7.1 (2026-12-17) - the new `typescript/sync|async|ast|fs`
+  API, which tools have been ported to it and which have not, and the two changes that can
+  surface new errors.
+- Currency: Node 26 is Active LTS and 24 Maintenance; `actions/setup-node` v7.2.0;
+  npm 12.2.3; pnpm 12.30.1; `semantic-release` 26 (Node >= 26.13); `@changesets/cli` 3.2;
+  Biome 2.6.11; Oxlint 1.98-1.99; publint 0.3.25 and attw 0.18.6; Next.js 16.5.3.
+- `docs/setup-prompt.md` includes `node-project-lint`. A single entry skill that runs all
+  the others was built, measured and dropped: asked to "bring this repo up to standard end
+  to end", an agent with these skills passed every gate in 5 of 5 runs without it.
+- Repository tooling follows skillskit 0.4: a live harness (`scripts/live_evals.py`), a
+  quality case per skill that a machine can grade, a validator for dangling references,
+  and regression tests for the shipped checkers (`scripts/test_checkers.py`).
+
+### Fixed
+- The Biome starter failed its own gate: `!**/dist/**` trips `useBiomeIgnoreFolder`; it is
+  now `!!**/dist`.
+- `node-ci/scripts/check_workflows.py`: an aggregator counts only when the job's own keys
+  carry `needs:` and `if: always()`, and it must test the result of **every** job it needs.
+  A step-level `if: always()`, an `echo` of the result or one untested job used to pass.
+- `node-release`: the publish workflow wrote its tarball to a folder nobody created, then
+  packed again to publish. It now checks that the tag names the version, packs once, checks
+  that file and publishes that file - a prerelease to `next`, never to `latest`. Recovery
+  after a half-done semantic-release run restores the version first. The Node >= 22.14
+  floor is back, and the 2-day expiry of a new trusted publisher is stated.
+- `node-project-lint` and `node-lint --strict` checkers: `knip || true` is not a gate, and
+  typed rules that `lint` never runs are not strict. Knip's production run ignores patterns
+  without `!`, so the documented config could check nothing and pass.
+- `node-packaging/scripts/check_package.sh` packs a workspace member with the manager of
+  the root lockfile.
+- `nextjs-quality`: `eslint-config-next` fails to load with TypeScript 7 installed as
+  `typescript`; the two aliases that fix it are in the playbook.
+- The edit hook works in a linked git worktree, leaves other projects' files alone and says
+  so when a linter timed out.
+- `node-ci/scripts/check_workflows.py --require-merge-group` reads the `on:` declaration only:
+  a commented-out `merge_group` passed and `on: pull_request` was missed.
+- Hooks in this repository: the Stop gate retries once and then says NOT verified instead
+  of looping, verifies the worktree the session is in and sees untracked files; the git
+  guard also catches `commit` and `push` behind backticks, `eval`, `timeout`, `nice`,
+  `xargs` and in a heredoc a shell reads, and no longer trips on heredoc text or `<<<`;
+  the Python lint hook passes `--no-fix`.
+
+### Known limits
+- Measured with one agent model, December 2026 (`evals/evidence.jsonl`): asked in one line,
+  `node-lint` and `node-project-lint` met the bar in 5 of 5 runs each and the same agent
+  without them in 0 of 5. The other seven skills have no outcome measurement yet.
+- No skill loaded on a request that was not its own, but all nine missed too many that were
+  (2 to 6 of 8 sealed prompts loaded, 80% is the bar) - mostly questions the model answers
+  from memory. When you want a skill, name it: `/node-lint`.
+
 ## [0.3.0] - 2026-09-10
 
 ### Changed

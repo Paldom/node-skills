@@ -21,6 +21,27 @@
     {
       "type": "quality",
       "prompt": "set up testing for a new typescript library",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"license\": \"MIT\"\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"target\": \"es2024\",\n    \"module\": \"nodenext\",\n    \"strict\": true,\n    \"declaration\": true,\n    \"outDir\": \"dist\",\n    \"rootDir\": \"src\"\n  },\n  \"include\": [\"src\"]\n}\n",
+        "src/index.ts": "export function slugify(title: string): string {\n  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n}\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import glob,sys;t='\\n'.join(open(f,errors='replace').read() for f in glob.glob('*.*js*')+glob.glob('.*rc*')+glob.glob('*.ts')+glob.glob('*.toml'));sys.exit(0 if 'thresholds' in t or '--test-coverage-lines' in t else 1)"
+          ]
+        },
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import json,sys;s=json.load(open('package.json')).get('scripts',{});sys.exit(0 if 'test' in s and 'coverage' in json.dumps(s) else 1)"
+          ]
+        }
+      ],
       "expected_behavior": [
         "recommends Vitest for anything non-trivial and node:test only for dependency-free pure-Node libraries, with the tradeoff stated",
         "configures v8 coverage (AST-remapped accuracy) with a threshold that fails CI, not an informational report",

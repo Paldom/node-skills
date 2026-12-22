@@ -21,6 +21,21 @@
     {
       "type": "quality",
       "prompt": "harden this repo's supply chain",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"license\": \"MIT\",\n  \"engines\": {\n    \"node\": \">=22\"\n  },\n  \"scripts\": {\n    \"build\": \"tsc\",\n    \"typecheck\": \"tsc --noEmit\",\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"target\": \"es2024\",\n    \"module\": \"nodenext\",\n    \"strict\": true,\n    \"declaration\": true,\n    \"outDir\": \"dist\",\n    \"rootDir\": \"src\"\n  },\n  \"include\": [\"src\"]\n}\n",
+        "src/index.ts": "export function slugify(title: string): string {\n  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n}\n",
+        "package-lock.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {}\n}\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import glob,sys;t='\\n'.join(open(f).read() for f in glob.glob('.github/dependabot.y*ml'));sys.exit(0 if 'cooldown' in t and 'github-actions' in t and 'groups' in t else 1)"
+          ]
+        }
+      ],
       "expected_behavior": [
         "layers the real controls: committed lockfile + npm ci, Dependabot weekly grouped updates with cooldown (security updates bypass it by design; transitive npm deps not covered), install-script policy for the repo's actual package manager (npm >= 12 allowScripts allowlist, npm 11 ignore-scripts, pnpm allowBuilds, yarn enableScripts), SHA-pinned third-party actions",
         "explicitly warns against blanket auto-merge of bot PRs (bot-opened PRs have delivered malware on green CI)",

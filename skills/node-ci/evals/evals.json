@@ -21,8 +21,22 @@
     {
       "type": "quality",
       "prompt": "add CI for this typescript package",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"license\": \"MIT\",\n  \"engines\": {\n    \"node\": \">=22\"\n  },\n  \"scripts\": {\n    \"build\": \"tsc\",\n    \"typecheck\": \"tsc --noEmit\",\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"target\": \"es2024\",\n    \"module\": \"nodenext\",\n    \"strict\": true,\n    \"declaration\": true,\n    \"outDir\": \"dist\",\n    \"rootDir\": \"src\"\n  },\n  \"include\": [\"src\"]\n}\n",
+        "src/index.ts": "export function slugify(title: string): string {\n  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n}\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import glob,re,sys;t='\\n'.join(l for f in glob.glob('.github/workflows/*.y*ml') for l in open(f).read().splitlines() if not l.lstrip().startswith('#'));sys.exit(0 if re.search(r'needs\\..*result|needs\\.\\*',t) and re.search(r'if:.*always\\(\\)',t) and 'pull_request' in t else 1)"
+          ]
+        }
+      ],
       "expected_behavior": [
-        "matrix on maintained LTS lines (22 + 24, optionally 26 as experimental/allowed-failure; Node 20 is EOL)",
+        "matrix on the LTS lines engines allows (22, 24 and 26 - 26 is Active LTS and required; Node 20 is EOL)",
         "setup-node@v7 with the built-in cache keyed to the lockfile; pnpm via pnpm/action-setup (corepack is gone from Node >= 25/26)",
         "wires lint + type-check + test as jobs feeding a single all-checks-passed aggregator (if always() + result check) as the only required check",
         "adds concurrency cancel-in-progress and timeout-minutes"

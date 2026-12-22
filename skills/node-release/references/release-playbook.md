@@ -42,7 +42,8 @@ Rules of thumb:
   should follow the [trusted publishing](#npm-trusted-publishing-oidc) section
   regardless of tool.
 
-Versions as of 2026-09 (verify at use time): `@changesets/cli` 3.0.x (2.31.x
+Versions as of 2026-12 (verify at use time): `@changesets/cli` 3.2.x (Node
+`^22.11 || ^24 || >=26`; 2.31.x
 stays on the `maintenance-v2` tag) with `changesets/action` v2 (v2.0.0,
 2026-08-11 — requires CLI v3, so CLI v2 users stay on `@v1`; breaking: pushes
 via the GitHub API by default, no more `NPM_TOKEN`-driven `.npmrc`, `commit-mode` is
@@ -52,9 +53,10 @@ through the `github-token` input, and inputs were renamed: `version` →
 `title` → `pr-title`, `branch` → `pr-base-branch`, output `pull-request-number`
 → `pr-number`); `semantic-release` **>= 25.0.9** (25.0.6–25.0.9, July–Aug 2026,
 were hardening releases — secret masking, an argument-injection fix via
-`repositoryUrl` that never got a GHSA, no template evaluation; 26 is in beta;
-requires Node `^22.14.0 || >=24.10.0`), `@semantic-release/npm`
-13.1.x, `release-please-action` v5 (v4 still widely used).
+`repositoryUrl` that never got a GHSA, no template evaluation; requires Node
+`^22.14.0 || >=24.10.0`) on Node 22/24 runners — `semantic-release` **26.0.x** is
+stable but needs Node `>=26.13` and `@semantic-release/npm` 14, so pick the major
+by the runner's Node line; `release-please-action` v5 (v4 still widely used).
 
 ## Changesets configuration
 
@@ -120,8 +122,10 @@ default preset:
   Plugin order (`npm` before `github`) only orders publish-step plugins — a
   failed `npm publish` still leaves a pushed tag with nothing on the registry,
   and a plain rerun will NOT retry it (the tag exists, so no new release).
-- Recovery: never delete the pushed tag — check it out and run an
-  `npm view`-guarded publish ([minimal workflow](#minimal-publish-workflow-github-actions)).
+- Recovery: never delete the pushed tag. Check it out, restore the version the tag
+  names — semantic-release does not commit it, so the manifest there still holds the old
+  or a placeholder one — with `npm version --no-git-tag-version "${TAG#v}"`, rebuild, and
+  publish as in the [minimal workflow](#minimal-publish-workflow-github-actions).
   For strict publish-before-tag, semantic-release cannot provide it — use
   Changesets (publishes, then tags) or a custom flow
   ([Partial-failure ordering](#partial-failure-ordering)).
@@ -181,7 +185,8 @@ Docs: https://github.com/googleapis/release-please-action
 Prefer OIDC over any npm token in CI. All facts below are as of mid-2026
 (verify: https://docs.npmjs.com/trusted-publishers/):
 
-- Requires **npm CLI >= 11.5.1** and **Node >= 22.14.0**. GitHub runner images
+- Requires **npm CLI >= 11.5.1 and Node >= 22.14.0**. Current npm (12.2.3, 2026-12) itself needs Node
+  `^22.22.2 || ^24.15.0 || >=26`, so `npm install -g npm@latest` fails on older patches. GitHub runner images
   may bundle an older npm — upgrade explicitly in the workflow
   (`npm install -g npm@latest`) and fail fast if `npm --version` < 11.5.1.
 - Supported CI: GitHub Actions on **GitHub-hosted runners only** (self-hosted
@@ -196,6 +201,9 @@ Prefer OIDC over any npm token in CI. All facts below are as of mid-2026
   `npm stage publish` only —
   select direct `npm publish` explicitly if the workflow publishes straight to
   `latest` (configs from before 2026-05-20 allow publish only).
+- **A new configuration expires after 2 days** without a successful publish; it can then
+  only be deleted and created again. Register it right before the first OIDC release,
+  not while the pipeline is still being written.
 - Matching is **exact and case-sensitive**: owner, repository name, and
   workflow **filename only** (with `.yml`/`.yaml` extension, no path).
   Renaming the workflow file breaks publishing until you update the config.
@@ -229,7 +237,8 @@ Safe bootstrap procedure for a new package:
    account. Prefer an interactive 2FA publish over minting a token at all.
 2. If CI must do the first publish, create a **granular access token** scoped
    to only this package, 7-day expiry, use it once, then **revoke it**.
-3. Immediately configure the trusted publisher (UI or `npm trust`).
+3. Configure the trusted publisher (UI or `npm trust`) when the next release is ready to
+   go: the configuration expires after 2 days without a publish.
 4. Set publishing access to disallow tokens (next section).
 5. All subsequent releases go through the OIDC workflow.
 
@@ -294,28 +303,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           registry-url: "https://registry.npmjs.org"   # v7 no longer exports a dummy NODE_AUTH_TOKEN — fine for OIDC; Yarn Classic/old npm now fail loudly without a token
       - name: Ensure npm supports trusted publishing (runner images ship npm 10.x)
         run: |
-          npm install -g npm@12.0.2   # pinned; bump deliberately, >= 11.5.1 is the OIDC floor
+          npm install -g npm@12.2.3   # pinned; bump deliberately, >= 11.5.1 is the OIDC floor
           npm --version
+      - name: The tag names the version being published
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm run build           # mandatory — never publish an unbuilt tree
+      - run: npm run --if-present prepublishOnly   # npm skips this hook when it publishes a tarball
       - name: Artifact gate (node-packaging) — the exact tarball that will be published
         run: |
-          npm pack --pack-destination /tmp/pkg >/dev/null
-          npx -y publint@0.3.24 --strict /tmp/pkg/*.tgz
-          npx -y @arethetypeswrong/cli@0.18.5 /tmp/pkg/*.tgz
+          mkdir -p "$RUNNER_TEMP/pkg"
+          npm pack --pack-destination "$RUNNER_TEMP/pkg"
+          if tar -tzf "$RUNNER_TEMP"/pkg/*.tgz | grep -E '/\.env|\.(test|spec)\.|/(node_modules|coverage)/'; then
+            echo "these files must not ship — fix package.json#files"; exit 1
+          fi
+          npx -y publint@0.3.25 --strict "$RUNNER_TEMP"/pkg/*.tgz
+          npx -y @arethetypeswrong/cli@0.18.6 "$RUNNER_TEMP"/pkg/*.tgz
       - name: Publish (idempotent)
         run: |
-          PKG="$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")"
+          VERSION="$(node -p "require('./package.json').version")"
+          PKG="$(node -p "require('./package.json').name")@$VERSION"
+          case "$VERSION" in *-*) DIST_TAG=next ;; *) DIST_TAG=latest ;; esac   # npm refuses a prerelease without a tag
           if npm view "$PKG" version >/dev/null 2>&1; then
             echo "$PKG already published — skipping"
           else
-            npm publish --access public
+            # the checked tarball; a bare `npm publish` packs again
+            npm publish "$RUNNER_TEMP"/pkg/*.tgz --access public --tag "$DIST_TAG"
           fi
 ```
 

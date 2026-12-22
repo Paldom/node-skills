@@ -7,6 +7,7 @@
       "description": "Linting, strict TypeScript, and tests that fail loudly - the gates that catch defects before review does.",
       "skills": [
         "node-lint",
+        "node-project-lint",
         "node-typescript",
         "node-testing"
       ]

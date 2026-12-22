@@ -9,12 +9,14 @@ typed **lint rules** are in scope here.
 ## Contents
 
 - [1. Choose a stack](#1-choose-a-stack)
-- [2. Version facts as of mid-2026](#2-version-facts-as-of-mid-2026)
+- [2. Version facts as of late 2026](#2-version-facts-as-of-late-2026)
 - [3. Starter config A — Biome on a TypeScript library](#3-starter-config-a--biome-on-a-typescript-library)
 - [4. Starter config B — ESLint flat + typescript-eslint + Prettier](#4-starter-config-b--eslint-flat--typescript-eslint--prettier)
 - [5. Migration paths](#5-migration-paths)
 - [6. Editor and CI wiring](#6-editor-and-ci-wiring)
 - [7. Rule tuning: fix signal, not silence](#7-rule-tuning-fix-signal-not-silence)
+
+Strict profile (the maximum-coverage setup): `strict-profile.md`.
 
 ## 1. Choose a stack
 
@@ -22,21 +24,29 @@ Pick ONE primary stack per repo. Do not run two formatters on the same files.
 
 | Stack | Pick when | Trade-offs |
 |---|---|---|
-| **Biome** (lint + format + import sorting, one binary) | New projects; teams that want one tool, one config, fast CI; TS/JS/JSON/CSS codebases | Type-aware rules run on Biome's own inference (no tsc process) — fast but narrower coverage than typescript-eslint; smaller plugin ecosystem (GritQL-pattern plugins, not ESLint plugins) |
-| **ESLint v10 + typescript-eslint + Prettier** | Existing ESLint investment; need niche ESLint plugins; want maximum typed-rule coverage | Slowest of the three; three tools/configs to keep aligned; typed linting spawns TypeScript work |
-| **Oxlint** (+ Prettier for formatting) | Very large codebases where lint speed dominates; want ESLint-compatible rules at Rust speed | Linter only (formatting is a separate tool); JS-plugin support is alpha; custom-parser frameworks (Vue/Svelte/Angular) not fully supported |
+| **Biome** (lint + format + import sorting, one binary) | Default for new TS/JS/JSON/CSS projects; one tool, one config, fast CI | Its own type inference, no tsc: few typed rules, and the promise rules are nursery rules that must be enabled by name. Pair with the Oxlint typed layer when defect-catching matters (`strict-profile.md`) |
+| **Biome + Oxlint `--type-aware`** | Maximum coverage on a new project: Biome for everything untyped, Oxlint for the typed rules only | Two linters in CI; keep Oxlint typed-only so overlap stays at the two promise rules, which both check on purpose |
+| **ESLint v10 + typescript-eslint + Prettier** | Existing ESLint investment; a required plugin has no Biome/Oxlint port; want every typed rule in one engine | Slowest; three tools/configs to keep aligned; typed linting spawns TypeScript work |
+| **Oxlint** (+ a formatter) | Very large codebases where lint speed dominates; ESLint-compatible rules at Rust speed | Linter only; no cognitive-complexity or naming-convention rule; JS-plugin support is alpha; custom-parser frameworks (Vue/Svelte/Angular) not fully supported |
 
-Hybrid pattern: run Oxlint first for speed, then ESLint for the rules Oxlint lacks, with
-`eslint-plugin-oxlint` disabling the overlap. Use only when neither tool alone suffices —
-two configs cost real maintenance.
+Choose by what has to be caught, not by speed alone. The typed rules that find real
+defects — floating and misused promises, the `no-unsafe-*` family, exhaustive switches
+— must be on in whichever stack is picked; a setup without them is a style checker.
+
+Hybrid ESLint pattern: run Oxlint first for speed, then ESLint for the rules Oxlint
+lacks, with `eslint-plugin-oxlint` disabling the overlap. Use only when neither tool
+alone suffices — two configs cost real maintenance.
 
 Decision shortcuts:
 
-- Greenfield TS library or service → Biome (Section 3).
-- Repo already on ESLint and it works → stay; upgrade to flat config/v10 (Section 5).
+- Greenfield TS library or service → Biome (Section 3) plus the Oxlint typed layer;
+  "as strict as possible" → `strict-profile.md`.
+- Repo already on ESLint and it works → stay; upgrade to flat config/v10 (Section 5)
+  and move to `strictTypeChecked`.
 - Next.js app → route to `nextjs-quality`; do not hand-roll ESLint there.
+- Unused files/exports/dependencies, layer boundaries → `node-project-lint`.
 
-## 2. Version facts as of mid-2026
+## 2. Version facts as of late 2026
 
 Version-gated claims — re-verify at use time via the linked primary docs.
 
@@ -49,29 +59,41 @@ Version-gated claims — re-verify at use time via the linked primary docs.
   (verify: https://eslint.org/docs/latest/use/migrate-to-10.0.0)
 - **typescript-eslint v8.x** supports ESLint ^8.57.0 || ^9.0.0 || ^10.0.0; typed linting
   uses `projectService: true`. It declares `typescript >=4.8.4 <6.1.0` — **no
-  TypeScript 7 support** (forcing it crashes typescript-estree with `Cannot read
+  TypeScript 7 support**, 7.1 included (forcing it crashes typescript-estree with `Cannot read
   properties of undefined (reading 'Cjs')`; the tracking issue was closed
   not-planned). On TS 7 the choices are: pin the lint-time TypeScript to 6.x via the
-  `@typescript/typescript6` alias, switch type-aware linting to Oxlint + tsgolint
-  (stable since 2026-07-22, needs TS 7), or accept Biome's partial type-awareness.
+  `@typescript/typescript6` alias, switch type-aware linting to Oxlint
+  (stable since 2026-07-22, brings its own type checker), or accept Biome's partial type-awareness.
   ESLint 9 → 10 migration: `npx codemod @eslint/v9-to-v10`.
   (verify: https://typescript-eslint.io/users/dependency-versions/)
-- **Prettier 3.9.x** is current.
+- **Plugins that lag ESLint 10** (npm peer ranges, 2026-12-22): `eslint-plugin-react`
+  7.37.5 and `eslint-plugin-jsx-a11y` 6.10.2 stop at ESLint 9, `eslint-plugin-import`
+  2.32.0 too, so `npm install` fails with `ERESOLVE`. Read the peer range before
+  choosing (`npm view <plugin> peerDependencies`); prefer `eslint-plugin-import-x` and
+  `@eslint-react/eslint-plugin`, which accept 10. An `overrides` entry is a per-plugin
+  decision with a comment and a rule seen firing — never a blanket `--legacy-peer-deps`.
+- **Prettier 3.10.x** is current.
   (verify: https://github.com/prettier/prettier/releases)
 - **eslint-config-prettier v10.x**: import from `eslint-config-prettier/flat`, place last.
   (verify: https://github.com/prettier/eslint-config-prettier)
-- **Biome 2.5.x** ("Biome v2 — Biotype" line): type-aware lint rules without a tsc
-  process, via its own inference; enabled through linter *domains* (`types`, `project`),
-  which trigger whole-project scanning (slower, still no tsc). Monorepo-nested
-  `biome.json`, GritQL plugins, bulk suppressions.
+- **Biome 2.6.x** (2.6.11 checked 2026-12-16): type-aware lint rules without a tsc
+  process, via its own inference; linter *domains* (`types`, `project`) trigger
+  whole-project scanning (slower, still no tsc). The preset is written
+  `"rules": { "preset": "recommended" }`. `noFloatingPromises` / `noMisusedPromises`
+  are still nursery rules: `domains.types` does not enable them. Monorepo-nested
+  `biome.json`, GritQL plugins, `biome lint --suppress --reason=...` for baselines.
   (verify: https://biomejs.dev/linter/domains/ and https://biomejs.dev/blog/)
-- **Oxlint** (1.8x) ships 865+ built-in rules (ESLint core, typescript, react, jest,
-  vitest, import, unicorn, jsx-a11y ports). JS-plugin support (ESLint v9+ plugin API
-  compat) reached **alpha** in March 2026. Type-aware mode via `--type-aware` +
-  `oxlint-tsgolint` requires TypeScript 7.0+; rule coverage is close to complete
-  but not total (as of 2026-09).
-  (verify: https://oxc.rs/docs/guide/usage/linter and
-  https://oxc.rs/docs/guide/usage/linter/js-plugins)
+- **Oxlint 1.98** ships 889 built-in rules (ESLint core, typescript, react, jest,
+  vitest, import, unicorn, jsx-a11y ports), 113 of them under `typescript`. Type-aware
+  mode is `--type-aware` (or `options.typeAware` in the root config) and needs one
+  backend package: `oxlint-tsgolint` (Go, TypeScript 7.0/7.1) or `tsrs` (Rust port, used
+  automatically when installed). Neither needs `typescript` in the project, but both
+  read `tsconfig.json` by TypeScript 7 rules, so `baseUrl` and the other options 7
+  removed must go first (checked: tsgolint with TypeScript 7.0.2 and 7.1.2). JS-plugin support (ESLint v9+ plugin API compat) is alpha.
+  (verify: https://oxc.rs/docs/guide/usage/linter and `npx oxlint --rules`)
+- **ESLint bulk suppressions** are built in: `--suppress-all`, `--suppress-rule`,
+  `--prune-suppressions`, stored in `eslint-suppressions.json` (Section 7).
+  (verify: `npx eslint --help`)
 
 ## 3. Starter config A — Biome on a TypeScript library
 
@@ -81,10 +103,10 @@ rely on defaults, which shift between minors.
 ```jsonc
 // biome.json — match $schema to the installed version
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.12/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!**/dist/**", "!**/coverage/**", "!**/node_modules/**"]
+    "includes": ["**", "!!**/dist", "!!**/coverage"]
   },
   "formatter": {
     "enabled": true,
@@ -102,7 +124,10 @@ rely on defaults, which shift between minors.
   },
   "linter": {
     "enabled": true,
-    "rules": { "recommended": true },
+    "rules": {
+      "preset": "recommended",
+      "nursery": { "noFloatingPromises": "error", "noMisusedPromises": "error" }
+    },
     "domains": {
       "project": "recommended",
       "types": "recommended",
@@ -120,23 +145,30 @@ Notes:
 
 - `domains.types` / `domains.project` enable type-aware and cross-module rules; they make
   Biome scan the whole project. Drop them if lint latency matters more than the rules.
-- `files.includes` uses `!` negation; with `vcs.useIgnoreFile: true`, `.gitignore`
-  entries are also excluded.
+- The promise rules are named in `nursery` because the `types` domain does not enable
+  them: without that block an un-awaited promise passes lint.
+- This is the baseline. For complexity limits, naming, `any`/enum bans and the typed
+  layer, use `strict-profile.md` instead of growing this block by hand.
+- `files.includes`: `!` excludes a path from lint/format, `!!` also keeps it out of
+  the project scan the `types`/`project` domains do — use `!!` for build output.
+  Name the folder (`!!**/dist`), not `!**/dist/**`: the recommended rule
+  `useBiomeIgnoreFolder` flags the latter and the gate fails on its own config.
+  With `vcs.useIgnoreFile: true`, `.gitignore` entries are also excluded.
 
 ```jsonc
 // package.json (scripts)
 {
   "scripts": {
-    "lint": "biome lint .",
-    "format": "biome format --write .",
-    "format:check": "biome format .",
-    "check": "biome check --write .",
-    "check:ci": "biome ci --error-on-warnings ."
+    "lint": "biome ci --error-on-warnings .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write ."
   }
 }
 ```
 
 `biome check` = lint + format + assist in one pass; `biome ci` is its read-only CI twin.
+`lint` must be the full read-only gate, because CI calls `npm run lint`: `biome lint .`
+alone never fails on formatting or import order.
 
 ## 4. Starter config B — ESLint flat + typescript-eslint + Prettier
 
@@ -157,14 +189,17 @@ export default defineConfig([
     files: ["**/*.ts", "**/*.tsx"],
     extends: [
       js.configs.recommended,
-      tseslint.configs.recommendedTypeChecked,
-      tseslint.configs.stylisticTypeChecked,
+      tseslint.configs.strictTypeChecked,
     ],
     languageOptions: {
       parserOptions: {
         projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
+    },
+    rules: {
+      // not part of strictTypeChecked
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
     },
     linterOptions: {
       reportUnusedDisableDirectives: "error",
@@ -178,8 +213,13 @@ export default defineConfig([
 ]);
 ```
 
-- Upgrade path: swap `recommendedTypeChecked` → `strictTypeChecked` once the baseline is
-  clean.
+- `strictTypeChecked` is the default: it is where the `no-unsafe-*` and promise
+  rules live. It does **not** include `switch-exhaustiveness-check`, hence the
+  explicit rule. On a large legacy codebase keep it and baseline the
+  backlog with bulk suppressions (Section 7) instead of dropping to
+  `recommendedTypeChecked`.
+- `stylisticTypeChecked` is optional taste (array style, `interface` vs `type`); add
+  it only if the team wants it — it finds no defects.
 - The `disableTypeChecked` block prevents typed-rule parse errors on plain-JS files
   (config files, scripts) not covered by a tsconfig.
 - Do not rename the `@typescript-eslint` plugin key: `eslint-config-prettier` matches
@@ -205,10 +245,9 @@ Add a `.prettierignore` mirroring lint ignores (`dist/`, `coverage/`).
 // package.json (scripts)
 {
   "scripts": {
-    "lint": "eslint . --max-warnings=0",
-    "lint:fix": "eslint . --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "lint": "eslint . --max-warnings=0 && prettier --check .",
+    "lint:fix": "eslint . --fix && prettier --write .",
+    "format": "prettier --write ."
   }
 }
 ```
@@ -275,12 +314,14 @@ Commit `.vscode/settings.json` so the whole team gets identical on-save behavior
 
 CI rules:
 
-- Fail on any warning: `eslint . --max-warnings=0`, or `biome ci --error-on-warnings .`.
+- Fail on any warning: `eslint . --max-warnings=0`, `biome ci --error-on-warnings .`,
+  `oxlint --deny-warnings`.
   A warning that never fails a build is noise that trains people to ignore output.
 - CI runs read-only commands (`--check`, `biome ci`) — never auto-fix in CI.
 - Pin exact tool versions (`-E` / lockfile-committed) so local, editor, and CI agree;
   formatter drift between minor versions causes churn diffs.
-- Run lint and format-check as separate named CI steps so failures are self-explaining.
+- `npm run lint` is the single gate and includes the format check; split it into
+  named CI steps only if the failure output is hard to read.
 - Pre-commit hooks (husky/lefthook + lint-staged) are optional comfort; CI is the
   authority. Hooks must run the same commands as CI, only on staged files.
 
@@ -292,13 +333,21 @@ CI rules:
   - Biome: `// biome-ignore lint/<group>/<rule>: why this is safe here` (reason
     syntactically required)
 - Keep `linterOptions.reportUnusedDisableDirectives: "error"` (Section 4) so stale
-  suppressions are removed automatically; Biome likewise reports suppression comments
-  that no longer match a diagnostic (verify at use time).
+  suppressions are reported (`eslint --fix` removes them); Biome likewise reports
+  suppression comments that no longer match a diagnostic (verify at use time).
 - Disable a rule project-wide only when you can articulate why it is wrong *for this
   codebase*, and record that reason next to the override. "It was noisy" means the
   finding backlog was too big, not that the rule is wrong — use a ratchet instead:
-  suppress existing hits (Biome v2 bulk suppressions; ESLint `--fix` plus scripted
-  inline disables), keep the rule `error` for new code, burn down the backlog.
+  suppress existing hits, keep the rule `error` for new code, burn down the backlog:
+  - ESLint: `eslint . --suppress-all` (or `--suppress-rule <name>`) records current
+    violations in `eslint-suppressions.json`; commit it. `eslint . --prune-suppressions`
+    drops entries that are fixed. No inline comments are written. The file stores a
+    count per file and rule, not locations: fixing one finding and adding another of
+    the same rule in the same file still passes (reproduced on 10.17). In review, read
+    changed files with the suppressions off: `echo '{}' > /tmp/none.json && npx eslint
+    --suppressions-location /tmp/none.json <changed files>`.
+  - Biome: `biome lint --suppress --reason="baseline <date>" .` writes a
+    `biome-ignore` with that reason at each finding.
 - Never widen `--max-warnings`; it only moves in one direction (toward 0, then stays).
 - Scope exceptions by path, not globally: generated code, fixtures, and vendored files
   get their own `ignores`/`files.includes` entries rather than rule downgrades.

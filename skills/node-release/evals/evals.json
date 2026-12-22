@@ -21,6 +21,21 @@
     {
       "type": "quality",
       "prompt": "set up automated releases for this single-package repo",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"license\": \"MIT\",\n  \"engines\": {\n    \"node\": \">=22\"\n  },\n  \"scripts\": {\n    \"build\": \"tsc\",\n    \"typecheck\": \"tsc --noEmit\",\n    \"test\": \"node --test\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"target\": \"es2024\",\n    \"module\": \"nodenext\",\n    \"strict\": true,\n    \"declaration\": true,\n    \"outDir\": \"dist\",\n    \"rootDir\": \"src\"\n  },\n  \"include\": [\"src\"]\n}\n",
+        "src/index.ts": "export function slugify(title: string): string {\n  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n}\n",
+        "README.md": "# tiny-slug\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import glob,re,sys;t='\\n'.join(l for f in glob.glob('.github/workflows/*.y*ml') for l in open(f).read().splitlines() if not l.lstrip().startswith('#'));sys.exit(0 if re.search(r'id-token:\\s*write',t) and not re.search(r'secrets\\.NPM_TOKEN',t) else 1)"
+          ]
+        }
+      ],
       "expected_behavior": [
         "picks the right tool with rationale: Changesets for intentional human-written notes/monorepos, semantic-release for strict conventional-commit autonomous flows",
         "configures npm trusted publishing (OIDC): id-token write permission, exact repo/workflow registration, npm >=11.5.1 and Node >=22.14 on the runner",

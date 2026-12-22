@@ -11,6 +11,10 @@
     { "type": "should_trigger", "prompt": "eslint keeps fighting prettier, fix the config" },
     { "type": "should_trigger", "prompt": "tune the lint rules, too many false positives" },
     { "type": "should_trigger", "prompt": "add import sorting and unused-import removal" },
+    { "type": "should_trigger", "prompt": "make the lint rules as strict as we reasonably can" },
+    { "type": "should_trigger", "prompt": "turn on type-aware lint rules like no-floating-promises and no-unsafe-any" },
+    { "type": "should_trigger", "prompt": "add a max function length and cognitive complexity limit to the linter" },
+    { "type": "should_trigger", "prompt": "add oxlint to this repo" },
     { "type": "should_not_trigger", "prompt": "tighten the tsconfig strictness" },
     { "type": "should_not_trigger", "prompt": "set up vitest for this package" },
     { "type": "should_not_trigger", "prompt": "add a CI matrix for node versions" },
@@ -19,9 +23,32 @@
     { "type": "should_not_trigger", "prompt": "publish this package to npm" },
     { "type": "should_not_trigger", "prompt": "harden next.config for production" },
     { "type": "should_not_trigger", "prompt": "audit our dependencies for malicious packages" },
+    { "type": "should_not_trigger", "prompt": "find unused exports and dead files in this repo" },
+    { "type": "should_not_trigger", "prompt": "stop the domain layer from importing infrastructure code" },
     {
       "type": "quality",
       "prompt": "set up linting and formatting for a new TypeScript library",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"license\": \"MIT\"\n}\n",
+        "tsconfig.json": "{\n  \"compilerOptions\": {\n    \"target\": \"es2024\",\n    \"module\": \"nodenext\",\n    \"strict\": true,\n    \"declaration\": true,\n    \"outDir\": \"dist\",\n    \"rootDir\": \"src\"\n  },\n  \"include\": [\"src\"]\n}\n",
+        "src/index.ts": "export function slugify(title: string): string {\n  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n}\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import json,re,sys;s=json.load(open('package.json')).get('scripts',{}).get('lint','');sys.exit(0 if re.search(r'biome (ci|check)(?!.*--write)',s) or ('eslint' in s and 'prettier' in s and '--check' in s) else 1)"
+          ]
+        },
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import glob,sys;t='\\n'.join(open(f,errors='replace').read() for f in glob.glob('*.*js*')+glob.glob('.*rc*')+glob.glob('*.ts')+glob.glob('*.toml'));sys.exit(0 if 'loatingPromises' in t or 'floating-promises' in t or 'TypeChecked' in t else 1)"
+          ]
+        }
+      ],
       "expected_behavior": [
         "asks about or detects plugin needs before choosing: Biome as the one-tool default, ESLint v10 flat config + Prettier when the plugin ecosystem is needed",
         "writes flat config only for ESLint (eslintrc is removed in v10) and never mixes formatters",
@@ -45,6 +72,17 @@
         "explains eslint-config-next coverage (Next-specific and RSC rules) that Biome does not fully replace",
         "recommends keeping eslint-config-next for Next apps or a split setup (Biome format + ESLint next rules) with the tradeoff stated",
         "does not claim Biome replaces tsc type checking"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "I want the strictest lint setup you can justify for this new TypeScript service.",
+      "expected_behavior": [
+        "writes the strict profile from the skill's reference: explicit error-level rules for complexity and function length, any, naming and import hygiene, not just a recommended preset",
+        "enables promise-safety rules explicitly (Biome's types domain alone does not flag floating promises) and adds a type-aware layer such as Oxlint --type-aware or typescript-eslint strictTypeChecked",
+        "makes the lint script a read-only gate that also fails on formatting, and fails on warnings",
+        "runs the verifier script with --strict and a clean run of every configured tool before reporting done",
+        "routes unused-code and layer-boundary checks to node-project-lint instead of inventing them here"
       ]
     }
   ]

@@ -102,24 +102,26 @@ The matrix is a **function of `package.json#engines.node` intersected with non-E
 release lines** — recompute it whenever either input changes; never copy a matrix
 between repos.
 
-Release-line status as of mid-2026 (verify against https://github.com/nodejs/Release —
+Release-line status as of 2026-12 (verify against https://github.com/nodejs/Release —
 the `schedule.json` there is the machine-readable source of truth):
 
-| Line | Status (2026-07)                                   | EOL          |
+| Line | Status (2026-12)                                   | EOL          |
 |------|----------------------------------------------------|--------------|
 | 20.x | **EOL** since 2026-04-30 — drop from all matrices  | passed       |
 | 22.x | Maintenance LTS                                    | 2027-04-30   |
-| 24.x | Active LTS (Maintenance from 2026-10-20)           | 2028-04-30   |
+| 24.x | Maintenance LTS since 2026-10-20                   | 2028-04-30   |
 | 25.x | EOL 2026-06-01 (odd line, never LTS) — never test  | passed       |
-| 26.x | Current since 2026-05-05 (LTS expected Oct 2026)   | —            |
+| 26.x | Active LTS since 2026-10-28                        | 2029-04-30   |
 
 Derivation rule:
 
 1. Read `engines.node` (e.g. `">=22.12"` or `"^22.12 || >=24"`).
-2. Take every **even** major that satisfies the range and is not EOL → required matrix
-   entries (here: 22, 24).
-3. Add the Current line (26) if it satisfies the range — recommended for early signal;
-   allow it to be marked non-blocking only if the team accepts that.
+2. Take every **LTS** major that satisfies the range and is not EOL → required matrix
+   entries (here: 22, 24, 26 — 26 is the Active LTS, never optional).
+3. Add the Current line once one exists (27 from April 2027) if it satisfies the
+   range — recommended for early signal; only that line may be non-blocking.
+   "Even = LTS" ends with 26: from 27 on there is one major a year and each becomes
+   LTS in October (https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule).
 4. If `engines` still permits an EOL line, that is an `engines` bug — fix `engines`
    first, do not paper over it in the matrix.
 
@@ -150,7 +152,7 @@ as of setup-node v7, September 2026
 
 ## setup-node and caching, per package manager
 
-Current major is **`actions/setup-node@v7`** (v7.0.0, July 2026)
+Current major is **`actions/setup-node@v7`** (v7.2.0, 2026-12-02; it stops `latest`/`current` resolving to a Node 27 alpha)
 (verify: https://github.com/actions/setup-node). v5 introduced automatic caching when
 `packageManager` is set; v6 restricted auto-caching to npm only. **Do not rely on
 either behavior** — always set `cache:` and `cache-dependency-path:` explicitly, keyed
@@ -239,6 +241,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run lint
+      # `lint` must be the full read-only gate, format check included (node-lint).
+      # Repos with project-level checks add: - run: npm run lint:project (node-project-lint)
 
   typecheck:
     runs-on: ubuntu-latest
@@ -270,6 +274,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm test
+      # Coverage thresholds fail nothing in a plain `npm test`. With a `test:coverage`
+      # script (node-testing), run that here instead.
 
   ci-ok:
     name: CI OK
