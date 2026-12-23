@@ -1,6 +1,6 @@
 ---
 name: node-ci
-description: Authors GitHub Actions CI for Node projects - version matrices derived from engines, setup-node caching, pnpm setup without corepack, a fail-closed all-checks aggregator, merge_group support, concurrency. Use when the user asks to set up CI, add a Node test matrix, cache installs, or fix required checks and merge queues. Not for release/publish pipelines or dependency-update policy.
+description: Authors GitHub Actions CI for Node projects and answers questions about it - version matrices derived from engines, setup-node caching, pnpm setup without corepack, a fail-closed all-checks aggregator, merge_group support. Use when the user asks to set up or speed up CI, add a Node test matrix, cache npm installs, or fix required checks and merge queues, however short the question (which Node versions to test, what to cache, why a check never reports). Not for release/publish pipelines or dependency-update policy.
 license: MIT
 argument-hint: [new|matrix|speed|merge-queue]
 ---

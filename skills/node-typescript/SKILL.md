@@ -1,6 +1,6 @@
 ---
 name: node-typescript
-description: Configures TypeScript for Node libraries and apps - strict tsconfig, module and moduleResolution choices, verbatimModuleSyntax, isolatedDeclarations, declaration emit. Use when the user asks to set up TypeScript, tighten tsconfig, add a tsc type-check step that fails the build, or fix declaration output. Not for lint rules, bundling, or package exports.
+description: Configures TypeScript for Node libraries and apps and answers questions about it - strict mode, tsconfig, module and moduleResolution choices, verbatimModuleSyntax, isolatedDeclarations, declaration emit. Use when the user asks to set up or upgrade TypeScript, tighten tsconfig, add a tsc type-check step that fails the build, or fix declaration output, however short the question (which module setting, what a flag does, running .ts files directly, what a new major breaks). Not for lint rules, bundling, or package exports.
 license: MIT
 argument-hint: [library|app|strictify]
 ---

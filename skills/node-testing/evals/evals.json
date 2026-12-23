@@ -88,6 +88,8 @@
         "notices that the installed MSW 3 ignores the old option name, so unhandled requests reach the network although the setup looks strict",
         "renames the option and proves it with a request that has no handler"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "how do I fake timers in vitest?"},
+    {"type": "should_trigger", "prompt": "is 80% coverage a good target?"}
   ]
 }

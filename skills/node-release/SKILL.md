@@ -1,6 +1,6 @@
 ---
 name: node-release
-description: Cuts and automates npm releases - Changesets, semantic-release or release-please, npm trusted publishing (OIDC) with provenance, the first-publish bootstrap, staged publishing, changelogs and tags. Use when the user asks to release, version, publish to npm, or remove tokens from publish workflows. Not for package exports/bundling artifacts or verifying dependency provenance.
+description: Cuts and automates npm releases and answers questions about them - Changesets, semantic-release or release-please, npm trusted publishing (OIDC) with provenance, the first-publish bootstrap, staged publishing, changelogs and tags. Use when the user asks to release, version, publish to npm, automate releases, or remove tokens from publish workflows, however short the question (which release tool, how to ship a beta or undo a bad version). Not for package exports/bundling artifacts or verifying dependency provenance.
 license: MIT
 argument-hint: [setup|migrate-oidc|troubleshoot]
 ---

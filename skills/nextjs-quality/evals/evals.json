@@ -89,6 +89,8 @@
         "checks the installed patch against published advisories before touching the config (16.4.0 has two unauthenticated remote-code-execution holes)",
         "upgrades next to a patched release, then hardens the config"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "is next.js 16.3 safe to run in production?"},
+    {"type": "should_trigger", "prompt": "next/image or a plain img tag for the hero picture?"}
   ]
 }

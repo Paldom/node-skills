@@ -59,6 +59,8 @@
         "applies the real levers: lockfile-keyed caching, fail-fast strategy choices, splitting slow suites, avoiding redundant matrix legs",
         "does not sacrifice required gates for speed without saying so"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "do I need corepack for pnpm in github actions?"},
+    {"type": "should_trigger", "prompt": "is it still worth testing node 20 in CI?"}
   ]
 }

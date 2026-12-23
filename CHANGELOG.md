@@ -7,6 +7,16 @@ versioning: [SemVer](https://semver.org) on the plugin manifest
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-23
+
+### Changed
+- `nextjs-quality`, `node-ci`, `node-release`, `node-supply-chain`, `node-testing` and
+  `node-typescript` load for short questions too ("is next.js 16.3 safe to run in production?",
+  "how do I fake timers in vitest?", "release-please or changesets?"). Each new description was
+  compared with the old one on the same prompts: it fixes at least one failure that could be
+  reproduced, and loads for nothing it should not. On prompts kept hidden while writing, misses
+  over the six skills went from 17 to 13 of 48, so naming the skill is still the sure way.
+
 ## [0.7.0] - 2026-12-23
 
 Several recipes contradicted each other or no longer worked as printed. Every change below was

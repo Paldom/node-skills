@@ -1,6 +1,6 @@
 ---
 name: nextjs-quality
-description: Tunes Next.js App Router quality - next.config hardening, eslint-config-next flat config, React Strict Mode, typed routes, RSC and use-client boundary hygiene, measured bundle work, image/font optimization. Use when the user asks to production-harden a Next.js app, fix hydration or use-client errors, or shrink the bundle. Not for generic Node linting, tsconfig strictness, unit tests, or deploys.
+description: Tunes Next.js App Router quality and answers questions about it - next.config hardening, eslint-config-next flat config, React Strict Mode, typed routes, RSC and use-client boundaries, bundle size, image/font optimization. Use when the user asks to production-harden a Next.js app, fix hydration or use-client errors, shrink the bundle or speed up images, however short the question (is this version vulnerable, what belongs in next.config). Not for generic Node linting, tsconfig strictness, unit tests, or deploys.
 license: MIT
 argument-hint: [harden|boundaries|bundle]
 ---

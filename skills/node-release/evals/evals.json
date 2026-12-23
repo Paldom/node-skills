@@ -60,6 +60,8 @@
         "checks the usual suspects: OIDC config mismatch, npm/Node versions on the runner, staged-publishing gates",
         "does not recommend force-deleting published tags (immutable-release principle)"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "can I unpublish a broken npm version?"},
+    {"type": "should_trigger", "prompt": "release-please or changesets?"}
   ]
 }

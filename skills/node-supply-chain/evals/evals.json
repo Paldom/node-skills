@@ -82,6 +82,8 @@
         "pins the transitive package to a known-good version where the installed pnpm major reads overrides (pnpm-workspace.yaml, not package.json#pnpm)",
         "confirms in the lockfile that the bad version is gone, and says what to rotate if its code ran"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "how long should I wait before installing a brand new npm release?"},
+    {"type": "should_trigger", "prompt": "does npm audit catch malware?"}
   ]
 }

@@ -1,6 +1,6 @@
 ---
 name: node-testing
-description: Builds unit and integration test infrastructure for Node/TS/React - Vitest or node:test with explicit config, Jest-to-Vitest migration, v8 coverage gates that fail CI, React Testing Library, mocking discipline, flaky-test triage. Use when the user asks to set up tests, add coverage thresholds, pick a test runner, or fix a flaky setup. Not for E2E browser suites, lint rules, or CI workflows.
+description: Builds unit and integration test infrastructure for Node/TS/React and answers questions about it - Vitest or node:test with explicit config, Jest-to-Vitest migration, coverage targets and gates that fail CI, React Testing Library, mocking, flaky-test triage. Use when the user asks to set up tests, add coverage thresholds, test components, pick a test runner, or fix a flaky setup, however short the question (which coverage percentage is good, which runner or DOM environment, how to mock a request or timer). Not for E2E browser suites, lint rules, or CI workflows.
 license: MIT
 argument-hint: [library|react-app|coverage|flaky]
 ---

@@ -84,6 +84,8 @@
         "uses build mode, because the packages reference each other",
         "does not combine it with --noEmit, which fails with TS6310 on correct code; keeps build output out of git"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "bundler or nodenext for moduleResolution?"},
+    {"type": "should_trigger", "prompt": "can node run .ts files without a build now?"}
   ]
 }

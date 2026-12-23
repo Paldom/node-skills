@@ -1,6 +1,6 @@
 ---
 name: node-supply-chain
-description: Hardens the npm supply chain - lockfile discipline, Dependabot cooldown and groups, per-package-manager install-script policy, provenance verification, npm token hygiene, SHA-pinned Actions. Use when the user asks to secure dependencies, audit npm packages, respond to a compromised dependency, or pin actions. Not for repo settings like rulesets/secret scanning, or publishing.
+description: Hardens the npm supply chain and answers questions about it - lockfile discipline, Dependabot cooldown and groups, per-package-manager install-script policy, provenance verification, npm token hygiene, SHA-pinned Actions. Use when the user asks to secure dependencies, audit npm packages, respond to a compromised dependency, or pin actions, however short the question (block install scripts or not, how long to wait before installing a new release, is a package safe). Not for repo settings like rulesets/secret scanning, or publishing.
 license: MIT
 argument-hint: [harden|incident|dependabot]
 ---
