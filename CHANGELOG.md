@@ -30,6 +30,8 @@ reproduced by running the recipe, or read in the vendor's current documentation 
   compare before and after.
 - `node-packaging`: migrating from tsup to tsdown is two stages; what tsup 9 can and cannot do.
 - README: what you get, when to use each skill, what is measured, limits.
+- Development tools: ruff 0.17.6, pre-commit 4.7.0, check-jsonschema 0.40.0, skills CLI 1.11.0
+  in CI. Code samples in Markdown are left as written.
 
 ### Fixed
 - **`node-packaging`: a package built from the ESM-only recipe could not pass the skill's own
