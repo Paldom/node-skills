@@ -21,7 +21,7 @@ rule is a config error in Biome, so a clean `biome ci` proves the names.
 
 | Class | Enforced by |
 |---|---|
-| Size and complexity (cognitive complexity, function length, nested ternaries) | Biome |
+| Readability limits (cognitive complexity, function and file length, parameters, nesting, nested ternaries) | Biome |
 | Type safety without type info (`any`, non-null `!`, enums, namespaces) | Biome + `tsc` |
 | Promise safety (floating, misused) | Biome nursery **and** Oxlint typed |
 | Unsafe `any` flow, exhaustive switches, needless conditions | Oxlint typed (Biome has no equivalent) |
@@ -44,7 +44,7 @@ build gets ignored.
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!!**/dist", "!!**/coverage"] },
+  "files": { "includes": ["**", "!!**/dist", "!!**/coverage", "!!**/.claude"] },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -69,11 +69,13 @@ build gets ignored.
           "level": "error",
           "options": { "maxLines": 50, "skipBlankLines": true }
         },
+        "noExcessiveNestedCallbacks": { "level": "error", "options": { "max": 3 } },
         "noExcessiveNestedTestSuites": "error",
         "noImplicitCoercions": "error",
         "noUselessCatchBinding": "error",
         "noUselessStringConcat": "error",
         "noUselessUndefined": "error",
+        "useMaxParams": { "level": "error", "options": { "max": 4 } },
         "useOptionalChain": "error",
         "useWhile": "error"
       },
@@ -86,6 +88,7 @@ build gets ignored.
         "useJsonImportAttributes": "error"
       },
       "nursery": {
+        "noExcessiveNestedBlocks": { "level": "error", "options": { "max": 4 } },
         "noFloatingPromises": "error",
         "noMisusedPromises": "error"
       },
@@ -100,6 +103,10 @@ build gets ignored.
         "noCommonJs": "error",
         "noDoneCallback": "error",
         "noEnum": "error",
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": { "maxLines": 400, "skipBlankLines": true }
+        },
         "noExportedImports": "error",
         "noNamespace": "error",
         "noNestedTernary": "error",
@@ -162,12 +169,15 @@ Facts that are easy to get wrong:
 - **`domains.types` does not turn on the promise rules.** With `"types": "all"` and no
   `nursery` block, an un-awaited `load();` passes. `noFloatingPromises` and
   `noMisusedPromises` are nursery rules and must be named.
-- Limits are a starting point, not a law: 15 / 50 lines is the loosest setting this
-  profile should ship with. Tighten per repo; never loosen to make a gate pass.
+- **Readability limits, loosest setting this profile ships with:** cognitive complexity
+  15, 50 lines per function, 400 per file, 4 parameters, blocks 4 deep, callbacks 3
+  deep. Tighten per repo; never loosen to make a gate pass. A limit is only worth
+  something when it can stop a change: `node-quality-gate` wires that.
+- `!!**/.claude` keeps agent hook scripts out: they are tooling, not product code.
 - Scope exceptions by path with `overrides`, each one a place where the rule is
   genuinely wrong: `noConsole` and `noProcessEnv` off for `scripts/**` and the one
-  config module that reads the environment; `noExcessiveLinesPerFunction` off for
-  `**/*.test.ts`. Anything broader is a downgrade of the profile.
+  config module that reads the environment; `noExcessiveLinesPerFunction` and
+  `noExcessiveLinesPerFile` off for `**/*.test.ts`. Anything broader is a downgrade of the profile.
 - `useNamingConvention` with defaults rejects snake_case object keys from external
   APIs. Add a `conventions` entry (`"selector": {"kind": "objectLiteralMember"},
   "match": ".*"`) rather than disabling the rule.
@@ -188,12 +198,19 @@ needs; `tsrs` is the alternative).
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript"],
   "categories": { "correctness": "off" },
-  "ignorePatterns": ["dist", "coverage"],
+  "ignorePatterns": ["dist", "coverage", ".claude"],
   "rules": {
     "typescript/await-thenable": "error",
     "typescript/no-base-to-string": "error",
     "typescript/no-deprecated": "error",
-    "typescript/no-floating-promises": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "allowForKnownSafeCalls": [
+          { "from": "package", "name": ["test", "it", "describe", "suite"], "package": "node:test" }
+        ]
+      }
+    ],
     "typescript/no-misused-promises": "error",
     "typescript/no-unnecessary-condition": "error",
     "typescript/no-unnecessary-type-assertion": "error",
@@ -211,6 +228,8 @@ needs; `tsrs` is the alternative).
 
 - `"categories": { "correctness": "off" }` is what makes this typed-only; without it
   Oxlint's default rules run too and duplicate Biome.
+- The `allowForKnownSafeCalls` entry is for `node:test`, whose `test()` returns a
+  promise nobody awaits. Drop it when the repo uses another runner.
 - Oxlint honours `.gitignore`. A repo without one lints `node_modules` and drowns in
   findings — add the ignore file, not a rule downgrade.
 - Wider: `typescript/strict-boolean-expressions` and
@@ -281,7 +300,8 @@ from `js.configs.recommended` + `tseslint.configs.strictTypeChecked` and add:
 |---|---|
 | Exhaustive switch | `@typescript-eslint/switch-exhaustiveness-check` (not in the preset) |
 | Cognitive complexity | `sonarjs/cognitive-complexity` (eslint-plugin-sonarjs) |
-| Function length | core `max-lines-per-function` |
+| Function and file length | core `max-lines-per-function`, `max-lines` |
+| Parameters, nesting | core `max-params`, `max-depth`, `max-nested-callbacks` |
 | Naming | `@typescript-eslint/naming-convention`; files: `unicorn/filename-case` |
 | Import cycles | `import-x/no-cycle` (eslint-plugin-import-x) |
 | Unused imports | `unused-imports/no-unused-imports`, or `@typescript-eslint/no-unused-vars` |

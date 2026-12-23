@@ -4,8 +4,9 @@
   "groupings": [
     {
       "title": "Write it right",
-      "description": "Linting, strict TypeScript, and tests that fail loudly - the gates that catch defects before review does.",
+      "description": "Hooks that let AI-written code in only when it is good, linting with readability limits, strict TypeScript, and tests that fail loudly.",
       "skills": [
+        "node-quality-gate",
         "node-lint",
         "node-project-lint",
         "node-typescript",

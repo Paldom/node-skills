@@ -21,6 +21,7 @@ checking, reset intentional rule customizations during migrations, and ship a
 - Test setup → `node-testing`; CI workflow authoring → `node-ci`.
 - Unused files/exports/dependencies, import cycles as a policy, layer boundaries →
   `node-project-lint`.
+- Hooks that enforce the lint on agents and commits → `node-quality-gate`.
 
 ## Workflow
 
@@ -52,7 +53,12 @@ checking, reset intentional rule customizations during migrations, and ship a
    ```
    plus a clean `npm run lint`. Prove the typed rules once: add an un-awaited
    async call, see the gate fail, remove it.
-5. **Report** the tool choice rationale, rules deliberately disabled, and where
+5. **Make it binding.** A limit nobody is stopped by is a suggestion. When the task is to
+   set up or tighten linting, finish with `node-quality-gate`: hooks that hold AI-written
+   code to these limits on every edit, before the agent finishes and at every commit. Skip
+   it when the user said no hooks, or only asked to fix findings or compare tools; not
+   installed → name it in the report.
+6. **Report** the tool choice rationale, rules deliberately disabled, and where
    CI should call the scripts (route the workflow wiring to `node-ci`).
 
 ## Output spec
@@ -86,9 +92,6 @@ leftover legacy config files, editor settings noted.
 - `references/strict-profile.md` — the strict floor: tested Biome config, Oxlint
   typed-only layer, compiler flags, React/Tailwind add-ons, ESLint parity table,
   baselining on existing code.
-- `references/agent-hooks.md` + `assets/hooks/` — Claude Code hooks that lint the
-  edited file on every write and block the end of the turn once while `npm run lint`
-  is red (one fix round, then a visible NOT-verified release).
 - `scripts/check_lint_setup.py` — deterministic sanity checks (single formatter,
   no legacy+flat config coexistence, `lint` gates formatting, scripts wired;
   `--strict` requires the strict floor); non-zero exit on violations.

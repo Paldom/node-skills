@@ -114,9 +114,9 @@ for (const [name, args] of checks) {
   if (!found) continue; // tool not installed here: CI still enforces
   // Relative to the tool's cwd: ignore globs (dist/, generated code) match relative
   // paths, and an absolute path can bypass them.
-  const rel = relative(found.cwd, file);
   // A leading "-" would be read as an option, hence "./".
-  const argv = args.map((a) => (a === file ? (rel.startsWith("-") ? `./${rel}` : rel) : a));
+  const rel = relative(found.cwd, file).replace(/^-/, "./-");
+  const argv = args.map((arg) => (arg === file ? rel : arg));
   const run = spawnSync(found.bin, argv, { cwd: found.cwd, encoding: "utf8", timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT });
   if (run.error || run.status === null) {
     unfinished.push(name); // could not run / timed out: tooling, not a finding in the file

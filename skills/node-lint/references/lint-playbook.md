@@ -322,8 +322,9 @@ CI rules:
   formatter drift between minor versions causes churn diffs.
 - `npm run lint` is the single gate and includes the format check; split it into
   named CI steps only if the failure output is hard to read.
-- Pre-commit hooks (husky/lefthook + lint-staged) are optional comfort; CI is the
-  authority. Hooks must run the same commands as CI, only on staged files.
+- CI is the authority; local hooks shorten the loop and are what stops a coding agent
+  before a pull request exists. `node-quality-gate` installs them (it works with
+  Husky and Lefthook). Hooks run the same scripts as CI.
 
 ## 7. Rule tuning: fix signal, not silence
 

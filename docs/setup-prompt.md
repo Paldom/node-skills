@@ -37,6 +37,7 @@ Phase 2 - SEQUENTIAL package.json chain (all edit package.json - never paralleli
    5. Next.js apps only: /nextjs-quality (next.config hardening, Next-native lint instead of step 1, boundary fixes; next build green).
    Fold in the script additions Agent A reported.
 Phase 3 - WIRING (after 1-2, sequential):
+   - /node-quality-gate: hooks that hold AI-written code to the lint limits, types and tests on every edit, at the end of a turn and at every commit; prove_gate.mjs must print ok on every line.
    - /node-ci: engines-derived matrix, lint:project and the coverage run as steps, caching, fail-closed aggregator, merge_group; workflows must pass check_workflows.py AND Agent B's pinning rules.
    - published libraries: /node-release: trusted publishing (OIDC) with the first-publish bootstrap stated; do NOT publish anything in this run.
 Phase 4 - VERIFY: re-run every skill's verifier script + lint, lint:project, type-check, test with coverage, build. Produce a baseline -> after table; list anything skipped with its reason.
@@ -44,6 +45,7 @@ Phase 5 - HANDOFF: leave everything uncommitted; present the before/after table 
 
 Definition of Done:
 - Every applicable skill applied, verifier green (or findings dispositioned in writing)
+- prove_gate.mjs exits 0: no bad code gets past the hooks
 - lint + type-check + test + build pass locally; coverage gate proven to fail when unmet
 - CI workflows schema-valid, fail-closed, supply-chain compliant
 - No package.json merge artifacts (the sequential chain is why)

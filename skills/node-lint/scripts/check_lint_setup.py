@@ -40,15 +40,23 @@ OXLINT = (".oxlintrc.json", "oxlint.config.ts")
 BIOME_FLOOR = (
     "noExcessiveCognitiveComplexity",
     "noExcessiveLinesPerFunction",
+    "noExcessiveLinesPerFile",
+    "useMaxParams",
+    "noExcessiveNestedBlocks",
+    "noNestedTernary",
     "noExplicitAny",
     "noImportCycles",
     "noUnusedImports",
     "noNonNullAssertion",
 )
 # Loosest limits the strict profile ships with (strict-profile.md section 2).
-BIOME_CEILINGS = (
-    ("noExcessiveCognitiveComplexity", "maxAllowedComplexity", 15),
-    ("noExcessiveLinesPerFunction", "maxLines", 50),
+BIOME_CEILINGS = (  # (group, rule, option, loosest value)
+    ("complexity", "noExcessiveCognitiveComplexity", "maxAllowedComplexity", 15),
+    ("complexity", "noExcessiveLinesPerFunction", "maxLines", 50),
+    ("complexity", "noExcessiveNestedCallbacks", "max", 3),
+    ("complexity", "useMaxParams", "max", 4),
+    ("style", "noExcessiveLinesPerFile", "maxLines", 400),
+    ("nursery", "noExcessiveNestedBlocks", "max", 4),
 )
 PROMISE_RULES = ("no-floating-promises", "no-misused-promises")
 PRETTIER = (
@@ -279,8 +287,8 @@ def main() -> int:
             report("ERROR", "strict: Biome's linter is disabled (linter.enabled = false)")
         elif biome:
             rules = (biome_conf.get("linter") or {}).get("rules") or {}
-            for rule, key, ceiling in BIOME_CEILINGS:
-                val = (rules.get("complexity") or {}).get(rule)
+            for group, rule, key, ceiling in BIOME_CEILINGS:
+                val = (rules.get(group) or {}).get(rule)
                 got = (val.get("options") or {}).get(key) if isinstance(val, dict) else None
                 if isinstance(got, (int, float)) and got > ceiling:
                     report(

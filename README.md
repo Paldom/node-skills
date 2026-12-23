@@ -55,10 +55,35 @@ To bring a whole repository up to the quality bar in one run, paste the
 write-surface-safe order (parallel where safe, sequential where skills share
 `package.json`) with verifier gates; all changes stay uncommitted for your review.
 
+## AI code gets in only when it is good
+
+[node-quality-gate](skills/node-quality-gate/) installs hooks that hold coding agents to
+measurable limits - 50 lines per function, 400 per file, cognitive complexity 15, 4
+parameters, blocks 4 deep - plus lint, types and tests:
+
+| When | What happens to bad code |
+| --- | --- |
+| The agent edits a file | It gets the findings back at once |
+| The agent wants to finish | It has to keep working |
+| Anyone commits | Git refuses |
+| The agent silences a rule, raises a limit or deletes a test | You are asked first |
+
+Ask for it in one line - "make sure Claude can only commit good code here" - and it ends by
+trying to get bad code past itself:
+
+```
+ok   git refuses to commit a function of 51 lines
+ok   cognitive complexity 16 (limit 15)
+ok   git commit --no-verify
+ok   a suppression on a long function
+gate proven: 17 checks
+```
+
 ## Skills
 
 | Skill | Description |
 | --- | --- |
+| [node-quality-gate](skills/node-quality-gate/) | **Lets AI-written code in only when it is good** — hooks that check function and file length, complexity, nesting, lint, types and tests on every edit, before the agent finishes and at every commit, and ask you when it tries to silence a rule, raise a limit or delete a test. |
 | [node-lint](skills/node-lint/) | Linting and formatting — Biome, Oxlint type-aware rules or ESLint flat config + Prettier, a tested strict profile, migrations, rule tuning. |
 | [node-project-lint](skills/node-project-lint/) | Project-level checks — Knip for unused files, exports and dependencies; layer boundaries and import-cycle gates. |
 | [node-typescript](skills/node-typescript/) | Explicit strict tsconfig — module/resolution by consumption model, declaration emit, type-check gates, incremental strictification. |

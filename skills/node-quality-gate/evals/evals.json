@@ -1,0 +1,81 @@
+{
+  "skill": "node-quality-gate",
+  "cases": [
+    { "type": "should_trigger", "prompt": "make sure claude can only commit good code in this repo" },
+    { "type": "should_trigger", "prompt": "add hooks that enforce code quality on AI generated code" },
+    { "type": "should_trigger", "prompt": "the agent keeps writing 300 line functions, stop it" },
+    { "type": "should_trigger", "prompt": "add a claude code hook that lints every file it edits" },
+    { "type": "should_trigger", "prompt": "claude says it's done but lint and tests are red, make it keep working" },
+    { "type": "should_trigger", "prompt": "block commits when the code is too complex or unreadable" },
+    { "type": "should_trigger", "prompt": "the ai keeps adding eslint-disable instead of fixing the code" },
+    { "type": "should_trigger", "prompt": "stop the agent from using git commit --no-verify" },
+    { "type": "should_trigger", "prompt": "set up a quality gate for ai written typescript" },
+    { "type": "should_trigger", "prompt": "how do I enforce readability metrics on what copilot and claude write here?" },
+    { "type": "should_trigger", "prompt": "add a pre-commit hook that runs lint, types and tests" },
+    { "type": "should_trigger", "prompt": "my stop hook doesn't block claude when eslint fails" },
+    { "type": "should_trigger", "prompt": "agents delete failing tests to get green, prevent that" },
+    { "type": "should_trigger", "prompt": "make this node repo safe for coding agents to work in" },
+    { "type": "should_not_trigger", "prompt": "should we use biome or eslint?" },
+    { "type": "should_not_trigger", "prompt": "tune the lint rules, too many false positives" },
+    { "type": "should_not_trigger", "prompt": "set up github actions with a node version matrix" },
+    { "type": "should_not_trigger", "prompt": "write unit tests for the invoice module" },
+    { "type": "should_not_trigger", "prompt": "refactor this function, it is too long" },
+    { "type": "should_not_trigger", "prompt": "tighten the tsconfig strictness" },
+    { "type": "should_not_trigger", "prompt": "find unused exports and dead files" },
+    { "type": "should_not_trigger", "prompt": "publish this package to npm" },
+    { "type": "should_not_trigger", "prompt": "review my pull request for bugs" },
+    { "type": "should_not_trigger", "prompt": "add a pre-commit config with ruff and mypy to this python package" },
+    { "type": "should_not_trigger", "prompt": "make the checks required on main with branch protection" },
+    { "type": "should_not_trigger", "prompt": "add a react hook that debounces the search input" },
+    {
+      "type": "quality",
+      "prompt": "make sure claude can only get good, readable code into this repo",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n",
+        "src/index.js": "/** Turn a title into a URL slug. */\nexport function slugify(title) {\n  return title\n    .trim()\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, \"-\");\n}\n",
+        "test/index.test.js": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { slugify } from \"../src/index.js\";\n\ntest(\"joins words with dashes\", () => {\n  assert.equal(slugify(\"Hello World\"), \"hello-world\");\n});\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import json,sys;h=json.load(open('.claude/settings.json')).get('hooks',{});sys.exit(0 if {'PreToolUse','PostToolUse','Stop'}<=set(h) else 1)"
+          ]
+        },
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import glob,json,os,re,subprocess,sys;s=json.load(open('.claude/settings.json'))['hooks']['Stop'][0]['hooks'][0];open('src/bad.js','w').write('export function f(a) {\\n  let n = 0;\\n'+''.join(f'  n += a * {i};\\n' for i in range(90))+'  return n;\\n}\\n');r=lambda x:x.replace('${CLAUDE_PROJECT_DIR}',os.getcwd()).replace('$CLAUDE_PROJECT_DIR',os.getcwd());c=[r(s['command']),*map(r,s['args'])] if 'args' in s else ['sh','-c',s['command']];p=subprocess.run(c,input=json.dumps({'cwd':os.getcwd(),'session_id':'check'}),text=True,capture_output=True,env={**os.environ,'CLAUDE_PROJECT_DIR':os.getcwd()});os.remove('src/bad.js');sys.exit(0 if p.returncode==2 or 'block' in p.stdout else 1)"
+          ]
+        }
+      ],
+      "expected_behavior": [
+        "turns on measurable readability limits (function length, complexity, file length, parameters) as errors before wiring hooks",
+        "installs an edit hook, an end-of-turn gate that runs lint and tests, and a commit gate that refuses red code",
+        "makes new suppressions, raised limits and deleted tests visible and subject to the user's approval",
+        "proves the gate by planting bad code and reports the result, and says CI must require the same checks"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "the agent adds eslint-disable comments to get past our lint, fix that",
+      "expected_behavior": [
+        "installs a gate that compares the change with HEAD and reports new suppressions instead of only asking for it in CLAUDE.md",
+        "also covers the sibling escapes: raised limits, edited config or hooks, skipped or deleted tests, --no-verify",
+        "keeps a legitimate suppression possible through the user's approval",
+        "states that local hooks are not a security boundary and CI has to run the same checks"
+      ]
+    },
+    {
+      "type": "quality",
+      "prompt": "our repo already uses husky with lint-staged, add the claude quality gate",
+      "expected_behavior": [
+        "keeps Husky and calls the gate from .husky/pre-commit instead of changing core.hooksPath",
+        "merges into the existing .claude/settings.json hooks instead of overwriting them",
+        "runs the proof script and shows its output"
+      ]
+    }
+  ]
+}

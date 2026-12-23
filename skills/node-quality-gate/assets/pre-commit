@@ -1,0 +1,3 @@
+#!/bin/sh
+# The commit gate: lint, types and tests must pass, whoever (or whatever) commits.
+exec node .claude/hooks/quality_gate.mjs commit

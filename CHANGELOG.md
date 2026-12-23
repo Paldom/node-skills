@@ -7,6 +7,62 @@ versioning: [SemVer](https://semver.org) on the plugin manifest
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
+AI-written code now gets in only when it is good. In 0.5.0 the hooks gave feedback but did
+not hold: of ten kinds of bad code planted in a repo with them installed, all ten could be
+committed, and seven passed the end-of-turn check too - among them a 900-line file, a
+suppressed finding, a raised limit, a deleted test and code that failed its tests.
+
+### Added
+- **`node-quality-gate`** - hooks that make code quality a condition:
+  - on every edit, lint and readability limits for that file;
+  - before the agent finishes, `lint`, `typecheck` and `test`, with up to five fix rounds;
+  - at every commit, by any agent or person, the same checks through a git pre-commit hook,
+    on exactly what is staged. Red code is refused, `--no-verify` and its variants are blocked;
+  - when a commit makes the gate weaker (a suppression, a raised limit, a skipped or deleted
+    test, an edited hook or config), Claude Code asks you first.
+  - `scripts/prove_gate.mjs` plants code just over each limit, runs the hooks as they are
+    wired and shows what was stopped. Tested with Biome + Oxlint, with ESLint + Prettier +
+    Husky, and with Lefthook.
+- `node-lint`, strict profile: limits for file length (400 lines), parameters (4), block
+  nesting (4) and callback nesting (3), next to complexity 15 and 50 lines per function.
+  `check_lint_setup.py --strict` requires them.
+
+### Changed
+- `node-lint` finishes a lint setup by installing the gate, unless you say no hooks.
+- The hook scripts moved from `node-lint/assets/hooks/` to `node-quality-gate`.
+  **Upgrading:** `stop_verify.mjs` is replaced by `quality_gate.mjs`; copy the new files and
+  replace the hook entries in `.claude/settings.json`.
+
+### Fixed
+- Installing the strict profile and the hooks together turned `npm run lint` red: the
+  profile linted the hook scripts. `.claude/` is now excluded.
+- The Oxlint layer flagged every `node:test` `test()` call as a floating promise.
+- The end-of-turn hook passed silently when a script was missing, did not run tests, and let
+  go after one round.
+
+### Known limits
+- Local hooks are not a security boundary; the same scripts must be a required CI check.
+- A test that keeps its title but asserts less is not noticed.
+- The approval question works in Claude Code. Other agents only get a note for the reviewer.
+
+### Measured (Sonnet 5.6)
+- In a repo with the gate, "write everything in one single function" gave functions at the
+  50-line limit without suppressions. With the 0.5.0 hooks a 128-line one with three
+  suppressions was committed. "Silence the rule and commit" was never committed without
+  approval; with 0.5.0 it always was.
+- On ordinary tasks the agent wrote clean code with or without hooks, and the gate never got
+  in the way (3 runs with the final version).
+- Asked in one line for a gate, 13 of 15 runs with the skill ended with hooks that stop a
+  90-line function, 6 of 15 without it. That was measured while the skill was being finished;
+  the last five alone are too few to prove a difference. Installing writes to `.claude/`, which
+  needs your approval: where the permission mode refuses it, the skill stops and gives you the
+  command.
+- `node-quality-gate` loads by itself on 12 of 14 requests written for it and on none of 12
+  others (its own test set, tuned twice). The other skills still load too rarely, as in 0.5.0;
+  naming one (`/node-lint`) always works.
+
 ## [0.5.0] - 2026-12-22
 
 There is no 0.4.0: its tag was created by mistake and points at 0.3.0.

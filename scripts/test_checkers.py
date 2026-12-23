@@ -104,6 +104,10 @@ def test_strict_lint_needs_the_typed_layer() -> None:
     }
     code, out = check(LINT, files, "--strict")
     assert code == 0 and "WARN" not in out, out
+    for limit, looser in (('"maxLines": 400', '"maxLines": 800'), ('"max": 3', '"max": 9')):
+        loose = files["biome.json"].replace(limit, looser)
+        code, out = check(LINT, {**files, "biome.json": loose}, "--strict")
+        assert loose != files["biome.json"] and code == 1 and "is looser" in out, out
     del files[".oxlintrc.json"]
     code, out = check(LINT, files, "--strict")
     assert code == 1 and "no-unsafe-assignment is not enforced" in out, out
