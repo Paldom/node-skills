@@ -8,6 +8,7 @@ the `node-ci` skill; this file only defines the commands CI should run).
 ## Contents
 
 - [Runner decision: Vitest vs node:test](#runner-decision-vitest-vs-nodetest)
+- [Migrating from Jest](#migrating-from-jest)
 - [Vitest config — library (Node environment)](#vitest-config--library-node-environment)
 - [Vitest config — React app (jsdom vs browser mode)](#vitest-config--react-app-jsdom-vs-browser-mode)
 - [Coverage: v8 provider with enforced thresholds](#coverage-v8-provider-with-enforced-thresholds)
@@ -25,7 +26,7 @@ Pick one runner per package. Do not mix runners in a single package.
 | Dependencies added | vitest + plugins | Zero — ships with Node |
 | TypeScript | Any TS, transformed by Vite/esbuild | Erasable syntax only via type stripping — stable since Node v24.12.0 (verify: https://nodejs.org/api/typescript.html). No `enum`, no namespaces with runtime code, no legacy decorators emit |
 | Coverage | v8/istanbul providers, enforced thresholds, stable | Still **experimental** (`--experimental-test-coverage`) as of Node 26 (verify: https://nodejs.org/api/test.html) |
-| Watch mode | Stable, default dev loop | **Experimental** as of Node 26 (verify: https://nodejs.org/api/test.html) |
+| Watch mode | Stable, default dev loop | Stable since Node v26.14.0, experimental on 22 and 24 (verify: https://nodejs.org/api/test.html#watch-mode) |
 | Module mocking | `vi.mock`, stable | Behind `--experimental-test-module-mocks` flag (verify: https://nodejs.org/api/cli.html) |
 | DOM testing | jsdom env or stable browser mode | None built in; wiring jsdom manually is on you |
 | Snapshots | Built in | Stable since Node v23.4.0 |
@@ -57,6 +58,35 @@ Minimal `node:test` invocation (Node ≥ 24; type stripping needs no flag):
 Threshold flags (`--test-coverage-lines` etc.) fail the run when unmet, but inherit
 coverage's experimental status — re-verify flags at use time against
 https://nodejs.org/api/cli.html.
+
+## Migrating from Jest
+
+Order: run the Jest suite once and write down the number of passing and skipped tests;
+add the Vitest config below; move `jest.*` calls to `vi.*`; run; compare the numbers — a
+suite that shrank is not migrated; only then remove `jest`, `ts-jest`/`babel-jest`,
+`@types/jest` and the Jest config. Keep test bodies as they are in that change.
+
+`jest.fn`/`spyOn`/`useFakeTimers` map one to one. These do not, and most of them fail
+quietly (verify: https://vitest.dev/guide/migration/jest):
+
+| Jest | Vitest |
+|---|---|
+| Globals always on | Off by default. `import { it, expect, vi } from 'vitest'`, or `globals: true` — without it Testing Library does not clean up the DOM between tests |
+| `jest.mock('./x', () => 'hello')` — the return value is the default export | `vi.mock('./x', () => ({ default: 'hello' }))` — every export is spelled out |
+| `jest.requireActual('x')` | `await vi.importActual('x')` |
+| Root-level `__mocks__/` loads by itself | Only after `vi.mock('x')`; mock it in `setupFiles` to get the old behavior |
+| `mockReset()` leaves a function returning `undefined` | `mockReset()` restores the implementation given to `vi.fn(impl)` |
+| `it('x', done => …)` | No `done`: `async`/`await`, or return a promise |
+| `beforeEach(() => setup())` | A returned value is taken for a teardown function: use a block body |
+| Hooks run one after another | `after*` hooks run in reverse; `sequence.hooks: 'list'` restores Jest's order |
+| `jest.setTimeout(5000)` | `vi.setConfig({ testTimeout: 5_000 })` |
+| `-t 'suite test'`, `JEST_WORKER_ID` | `-t 'suite > test'`, `VITEST_POOL_ID` |
+| Per-path coverage thresholds take their files out of the global one | They stay in: the global threshold counts every file |
+
+Snapshots: regenerate them once with `vitest run -u` and read the diff. From Jest 30 only
+the header and the separator in test names change (`suite snap 1` → `suite > snap 1`);
+any other line is a real difference. A plain local run writes the renamed snapshots as new
+ones and passes, so it proves nothing.
 
 ## Vitest config — library (Node environment)
 
@@ -250,9 +280,9 @@ graph and rots on refactor.
 - With `restoreMocks: true` set in config (see above), do not hand-write
   `afterEach(() => vi.restoreAllMocks())`.
 
-**fetch/HTTP mocking:** use MSW (2.x as of mid-2026, verify: https://mswjs.io/docs/)
-so tests intercept at the network layer and don't care whether code calls `fetch`,
-axios, or a client SDK:
+**fetch/HTTP mocking:** use MSW (3.x since 2026-09-28, ESM-only, Node >= 22.12; verify:
+https://mswjs.io/docs/) so tests intercept at the network layer and don't care whether
+code calls `fetch`, axios, or a client SDK:
 
 ```ts
 // src/test/setup.ts
@@ -263,13 +293,17 @@ import { afterAll, afterEach, beforeAll } from 'vitest'
 export const server = setupServer(
   http.get('/api/user', () => HttpResponse.json({ name: 'Ada' })),
 )
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' })) // MSW 2: onUnhandledRequest
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 ```
 
-`onUnhandledRequest: 'error'` is non-negotiable: silent passthrough hides missing
-handlers. For a one-off unit test, `vi.stubGlobal('fetch', vi.fn(...))` is
+Failing on an unhandled request is non-negotiable: silent passthrough hides missing
+handlers. **MSW 3 renamed the option, and the old name is ignored without an error**: a
+suite that still says `onUnhandledRequest` prints a warning and calls the real network
+(run on 3.0.13). Check `msw` in the lockfile, then prove it once with a request nobody
+handles. MSW 3 no longer works around fake timers either: advance them for delayed
+responses. For a one-off unit test, `vi.stubGlobal('fetch', vi.fn(...))` is
 acceptable; `unstubGlobals: true` cleans it up.
 
 **Fake timers pitfalls:**
@@ -322,7 +356,8 @@ Work top to bottom; quarantine (skip + tracking issue) only after step 8.
 6. **Leaked timers/handles**: use Vitest's hanging-process reporter to find open
    handles keeping the run alive (verify current flag/reporter name at use time:
    https://vitest.dev/guide/).
-7. **Network**: confirm MSW `onUnhandledRequest: 'error'`; a flake that hits real
+7. **Network**: confirm MSW fails on unhandled requests (`onUnhandledFrame: 'error'`,
+   `onUnhandledRequest` before MSW 3); a flake that hits real
    network is an integration test misfiled as a unit test.
 8. **Resource contention**: CI-only flakes under parallelism → shared ports, temp
    dirs, or DB schemas. Randomize per-worker resources (port 0, `mkdtemp`, schema

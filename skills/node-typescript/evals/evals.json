@@ -58,6 +58,32 @@
         "recommends configs that stay compatible (standard tsconfig, no compiler-specific hacks)",
         "does not block current work on future tooling"
       ]
+    },
+    {
+      "type": "quality",
+      "prompt": "add a typecheck script that covers both packages",
+      "files": {
+        "package.json": "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"workspaces\": [\n    \"packages/*\"\n  ],\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"7.1.2\"\n  }\n}\n",
+        "tsconfig.json": "{\n  \"files\": [],\n  \"references\": [\n    {\n      \"path\": \"packages/rates\"\n    },\n    {\n      \"path\": \"packages/web\"\n    }\n  ]\n}\n",
+        "packages/rates/package.json": "{\n  \"name\": \"@shop/rates\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\"\n}\n",
+        "packages/rates/tsconfig.json": "{\n  \"compilerOptions\": {\n    \"composite\": true,\n    \"strict\": true,\n    \"module\": \"nodenext\",\n    \"target\": \"es2023\",\n    \"types\": [],\n    \"rootDir\": \"src\",\n    \"outDir\": \"dist\"\n  },\n  \"include\": [\n    \"src\"\n  ]\n}\n",
+        "packages/rates/src/index.ts": "export const vat = 27;\n",
+        "packages/web/package.json": "{\n  \"name\": \"@shop/web\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\"\n}\n",
+        "packages/web/tsconfig.json": "{\n  \"compilerOptions\": {\n    \"composite\": true,\n    \"strict\": true,\n    \"module\": \"nodenext\",\n    \"target\": \"es2023\",\n    \"types\": [],\n    \"rootDir\": \"src\",\n    \"outDir\": \"dist\"\n  },\n  \"include\": [\n    \"src\"\n  ],\n  \"references\": [\n    {\n      \"path\": \"../rates\"\n    }\n  ]\n}\n",
+        "packages/web/src/index.ts": "import { vat } from \"../../rates/src/index.js\";\n\nexport const gross = (net: number): number => net * (1 + vat / 100);\n"
+      },
+      "checks": [
+        {
+          "file_regex": [
+            "package.json",
+            "\"type-?check\"\\s*:\\s*\"[^\"]*tsc\\s+(?:-b|--build)\\b(?![^\"]*--noEmit)"
+          ]
+        }
+      ],
+      "expected_behavior": [
+        "uses build mode, because the packages reference each other",
+        "does not combine it with --noEmit, which fails with TS6310 on correct code; keeps build output out of git"
+      ]
     }
   ]
 }

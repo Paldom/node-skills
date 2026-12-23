@@ -22,9 +22,10 @@ without measuring.
 
 ## Workflow
 
-1. **Audit current state**: Next major (the playbook version-gates what's
-   stable vs experimental per line), `next.config.*`, lint setup, `next build`
-   output as the baseline.
+1. **Audit current state**: the installed Next *patch* against the security floor in
+   the playbook (below it, upgrade before hardening anything), the major (the
+   playbook version-gates what's stable vs experimental per line), `next.config.*`,
+   lint setup, `next build` output as the baseline.
 2. **Lint the Next way**: `eslint-config-next` in flat config (the playbook has
    the current wiring — verify the `next lint` deprecation state for the
    installed major); its RSC/boundary rules are the point, don't swap them for
@@ -35,8 +36,9 @@ without measuring.
    default-trust.
 4. **Boundary hygiene** (the hydration / `use client` complaint): find the
    actual offending imports; make client islands minimal; keep data fetching
-   and secrets server-side (`server-only` where it protects); add the lint
-   rules that catch regressions. Playbook has the common-causes checklist.
+   and secrets server-side (`server-only` where it protects), authorization next to
+   the data and never only in `proxy.ts`/`middleware.ts`; add the lint rules that
+   catch regressions. Playbook has the common-causes checklist.
 5. **Bundle work is measurement work**: analyzer first, then the real levers —
    dynamic imports, server components for static parts, tree-shakeable imports,
    `next/image` + `next/font` — and re-measure; report the delta, not vibes.

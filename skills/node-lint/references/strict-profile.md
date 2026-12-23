@@ -231,7 +231,8 @@ needs; `tsrs` is the alternative).
 - The `allowForKnownSafeCalls` entry is for `node:test`, whose `test()` returns a
   promise nobody awaits. Drop it when the repo uses another runner.
 - Oxlint honours `.gitignore`. A repo without one lints `node_modules` and drowns in
-  findings — add the ignore file, not a rule downgrade.
+  findings, and Biome refuses to start (`couldn't find an ignore file`) — add the
+  ignore file, not a rule downgrade.
 - Wider: `typescript/strict-boolean-expressions` and
   `typescript/prefer-nullish-coalescing` are worth adding once the list above is
   clean. List what exists with `npx oxlint --type-aware --rules`.

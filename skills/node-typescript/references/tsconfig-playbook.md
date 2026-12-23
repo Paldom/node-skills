@@ -231,10 +231,10 @@ typecheck:
   build/publish job. One config, two invocations — avoid drift.
 - Type-check tests too: either `include` test files in the gate config or run a
   second `tsc -p tsconfig.test.json --noEmit`. Untyped tests rot first.
-- Monorepos with project references: `npx tsc -b --noEmit` (build mode walks
-  the reference graph). Note `--noEmit` with `-b` requires composite projects
-  to still write `.tsbuildinfo` — verify current interaction at use time
-  against https://www.typescriptlang.org/docs/handbook/project-references.html.
+- Monorepos with project references: `npx tsc -b --emitDeclarationOnly` (build mode
+  walks the reference graph; keep `outDir` and `*.tsbuildinfo` in `.gitignore`).
+  **Not `tsc -b --noEmit`**: a referenced project may not disable emit, so it fails with
+  `TS6310` on correct code (run on 6.0.3 and 7.1.2).
 - The `typescript` version in the lockfile is the gate's spec. Pin exact;
   upgrade deliberately.
 

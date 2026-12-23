@@ -32,8 +32,8 @@ mode on a large codebase in one unreviewable big bang.
      `declarationMap`; `isolatedDeclarations` where the API surface allows
      (parallel, tool-agnostic declaration emit).
    - Bundled app code → `bundler` resolution with `noEmit` (the bundler emits).
-3. **Gate it**: `tsc --noEmit` (or `-b` for project references) as a script and
-   a CI job (wiring → `node-ci`).
+3. **Gate it**: `tsc --noEmit` (with project references `tsc -b`, which cannot take
+   `--noEmit`) as a script and a CI job (wiring → `node-ci`).
 4. **Strictification of an existing codebase** is a ratchet, not a flip: measure
    the error surface first, enable flags incrementally (per-flag or
    per-directory), and keep CI green with a no-new-errors rule. Playbook has the

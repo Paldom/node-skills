@@ -33,7 +33,8 @@ and publish tarballs full of source and CI junk.
    correct `types` condition placement, subpath exports only for supported API,
    `sideEffects` where true.
 3. **Build**: tsdown as the current default (tsup acceptable with rationale) —
-   declarations on, target matching `engines`.
+   declarations on, target matching `engines`, output file names matching the exports
+   map (tsdown writes `.mjs` unless told otherwise; the playbook config tells it).
 4. **Tarball hygiene**: `files` whitelist (never `.npmignore` archaeology),
    `engines`, `packageManager` where the repo pins one.
 5. **Gate — never skip**:
@@ -41,7 +42,8 @@ and publish tarballs full of source and CI junk.
    bash "${CLAUDE_SKILL_DIR}/scripts/check_package.sh"
    ```
    (npm pack dry-run inspection + `publint` + `arethetypeswrong` — exact
-   commands in the script; it exits non-zero on any finding.)
+   commands in the script; it exits non-zero on any finding.) ESM-only packages are
+   checked with attw's `esm-only` profile: never add a CJS build just to turn attw green.
 6. **Consumer-error diagnosis** (`ERR_REQUIRE_ESM`, "types not found"): playbook
    has the decision tree — identify the consumer's Node/module context first;
    options are documented support-range, genuine dual build, or exports fix.

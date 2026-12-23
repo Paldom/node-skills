@@ -7,6 +7,63 @@ versioning: [SemVer](https://semver.org) on the plugin manifest
 
 ## [Unreleased]
 
+Several recipes contradicted each other or no longer worked as printed. Every change below was
+reproduced by running the recipe, or read in the vendor's current documentation (December 2026).
+
+### Added
+- `node-testing`: how to move from Jest to Vitest. The skill promised these steps and did not
+  have them. Order of work, plus the differences that fail quietly.
+- `node-ci`, `node-supply-chain`: GitHub's workflow lockfile (`gh actions-lock`, generally
+  available since 2026-10-28). GitHub now recommends it over SHA pinning, because it also covers
+  the actions inside actions. Both checkers accept it.
+- `node-supply-chain`: pnpm `trustPolicy: no-downgrade`, which stops an install when a package
+  suddenly ships without the provenance it used to have.
+- `nextjs-quality`: `proxy.ts` is not an authorization boundary; end dates for Next.js 15
+  (2027-01-31) and for webpack (Next.js 17).
+
+### Changed
+- `node-release`: staged publishing can now create a new package; a trusted publisher always
+  allows staging, and direct publishing and dist-tags are separate opt-ins; a saved
+  configuration cannot be edited; Changesets 3.1 has `--stage`. The publish workflow no longer
+  restores a dependency cache.
+- `nextjs-quality`: the bundle analyzer is `next analyze` since 16.4, with named snapshots to
+  compare before and after.
+- `node-packaging`: migrating from tsup to tsdown is two stages; what tsup 9 can and cannot do.
+- README: what you get, when to use each skill, what is measured, limits.
+
+### Fixed
+- **`node-packaging`: a package built from the ESM-only recipe could not pass the skill's own
+  gate, and could not be imported either.** The tsdown config wrote `index.mjs` while the exports
+  map pointed at `index.js`, and arethetypeswrong ran with a profile that no ESM-only package
+  can pass. The release workflow in `node-release` failed for the same reason.
+- `node-packaging/scripts/check_package.sh`: a tarball path relative to where you are works;
+  Yarn Classic no longer leaves its tarball in your repository; a missing tarball is one clear
+  error.
+- **`node-testing`: MSW 3 ignores `onUnhandledRequest`.** With the old name, tests silently call
+  the real network. The option is now `onUnhandledFrame`.
+- `node-typescript`: the type-check command for project references, `tsc -b --noEmit`, fails on
+  correct code. It is now `tsc -b --emitDeclarationOnly`.
+- `node-supply-chain`: pnpm 11 and newer ignore `onlyBuiltDependencies` and everything under
+  `package.json#pnpm`. The incident checklist now puts `overrides` where they count, and the
+  audit warns about an allowlist that does nothing. `strictDepBuilds` is off by default on
+  pnpm 10.
+- `node-supply-chain/scripts/audit_supply_chain.py`: `pnpm i`, `bun install` and a bare `yarn`
+  count as unfrozen installs; a comment, a step *named* "npm install" and
+  `dangerouslyAllowAllBuilds: false` no longer raise errors; words in `dependabot.yml` comments no
+  longer count as configuration.
+- `node-ci/scripts/check_workflows.py`: `node: [22.18.0]` was reported as Node 18; block lists,
+  `include:` entries and Node 12 and older were missed; comments and quoted `uses:` values
+  raised false errors.
+- `node-release`, `node-supply-chain`: "disallow tokens" is a setting of each package, not of the
+  account. semantic-release tags after its prepare step, not before.
+- `node-testing`: watch mode in `node:test` is stable since Node 26.14, and TypeScript needs no
+  loader.
+
+### Security
+- `nextjs-quality`: the version floor was 16.3.3. Three more critical remote-code-execution holes
+  have been fixed since; the floor is 16.5.2 or 15.5.31, and the skill now checks the installed
+  patch before it hardens anything.
+
 ## [0.6.0] - 2026-12-23
 
 AI-written code now gets in only when it is good. In 0.5.0 the hooks gave feedback but did

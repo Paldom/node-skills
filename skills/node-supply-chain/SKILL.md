@@ -48,10 +48,11 @@ script policies to pnpm/yarn repos where they do nothing.
 5. **Provenance verification** (`npm audit signatures` — command version-gated
    in the playbook): treat as origin proof, never safety proof.
 6. **Token hygiene**: no classic tokens; granular tokens with short lifetimes
-   for what OIDC can't cover; account-level trusted-publishing-only enforcement
-   (setup itself → `node-release`).
-7. **Actions pinning**: third-party actions SHA-pinned with version comments;
-   lint workflows with the checker from `node-ci` or zizmor.
+   for what OIDC can't cover; on every package that publishes over OIDC, the
+   "disallow tokens" publishing-access setting (setup itself → `node-release`).
+7. **Actions pinning**: a workflow lockfile (`gh actions-lock`, covers transitive
+   actions) or full SHAs with version comments; reusable workflows always by SHA.
+   Lint workflows with the checker from `node-ci` or zizmor.
 8. **Incident response** (compromised upstream): the playbook checklist —
    determine exposure from the lockfile (exact resolved versions + install
    window), override/pin to known-good, document the window, then re-harden.
@@ -70,7 +71,8 @@ implied protection the config doesn't deliver.
 - A cooldown is a bet someone else finds the malware inside the window — layer
   it, don't rely on it.
 - `overrides`/`resolutions` fix exposure fast but rot silently — date-stamp
-  them and remove after upstream ships clean.
+  them and remove after upstream ships clean. pnpm ≥ 11 reads them only from
+  `pnpm-workspace.yaml`; in `package.json#pnpm` they silently do nothing.
 - Version-gate npm CLI behaviors (script defaults, audit signatures) against
   npm's own docs at use time.
 

@@ -28,10 +28,11 @@ pseudo-E2E.
    - **Vitest** for anything non-trivial: TS/JSX native, watch UX, snapshots,
      mocking surface, React work.
    - **node:test** for dependency-free pure-Node libraries where zero
-     dependencies is itself the feature — with its trade-offs stated (loader for
-     TS, weaker watch/snapshot ergonomics).
+     dependencies is itself the feature — with its trade-offs stated (erasable
+     TypeScript only, no `enum`; coverage and module mocks still experimental).
    - Modernizing from Jest → Vitest is the default path (API-compatible for
-     most suites); playbook has the migration steps.
+     most suites); the playbook has the order of work and the differences that
+     fail quietly.
 2. **Write explicit config** (no version-default reliance): environment
    (`node` / `jsdom` / browser mode with tradeoff), globals policy, setup files.
 3. **Coverage as a gate**: v8 provider with explicit `thresholds` that fail the
@@ -59,8 +60,10 @@ triage checklist applied when that was the complaint.
   Vitest — version-gate this and re-verify on major bumps.
 - jsdom is not a browser: anything relying on real layout, navigation, or
   workers belongs in Playwright, not a heavier unit-test mock.
-- `vi.mock` hoists — factory functions referencing outer variables break
-  silently; playbook shows the safe patterns.
+- `vi.mock` hoists — a factory that uses an outer variable fails before any test
+  runs; playbook shows the safe patterns.
+- MSW 3 renamed `onUnhandledRequest`; the old name is ignored and tests reach the
+  real network. Check the installed major.
 - A passing suite after `--changed` filtering is not a green suite — full runs
   gate merges (where: `node-ci`).
 

@@ -59,6 +59,29 @@
         "reports concrete findings with the exports/types fix for each",
         "does not actually publish anything"
       ]
+    },
+    {
+      "type": "quality",
+      "prompt": "attw fails with resolution errors on our package, fix it",
+      "files": {
+        "package.json": "{\n  \"name\": \"tiny-slug\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"license\": \"MIT\",\n  \"engines\": {\n    \"node\": \">=22.12\"\n  },\n  \"files\": [\n    \"dist\"\n  ],\n  \"exports\": {\n    \".\": {\n      \"types\": \"./dist/index.d.ts\",\n      \"default\": \"./dist/index.js\"\n    },\n    \"./package.json\": \"./package.json\"\n  },\n  \"scripts\": {\n    \"check:package\": \"publint --strict && attw --pack .\"\n  },\n  \"devDependencies\": {\n    \"@arethetypeswrong/cli\": \"0.18.6\",\n    \"publint\": \"0.3.25\"\n  }\n}\n",
+        "attw-output.txt": "tiny-slug v1.0.0\n\nImport failed to resolve to type declarations or JavaScript files.\nA require call resolved to an ESM JavaScript file, which is an error in Node and some bundlers.\n\nnode10             Resolution failed\nnode16 (from CJS)  ESM (dynamic import only)\nnode16 (from ESM)  OK (ESM)\nbundler            OK\n",
+        "dist/index.js": "export const slugify = (title) => title.trim().toLowerCase();\n",
+        "dist/index.d.ts": "export declare const slugify: (title: string) => string;\n"
+      },
+      "checks": [
+        {
+          "command": [
+            "python3",
+            "-c",
+            "import json,os,sys;p=json.load(open('package.json'));c=open('.attw.json').read() if os.path.exists('.attw.json') else '';sys.exit(0 if 'esm-only' in c+json.dumps(p.get('scripts',{})) and 'require' not in p['exports'].get('.',{}) and 'cjs' not in json.dumps(p['exports']) else 1)"
+          ]
+        }
+      ],
+      "expected_behavior": [
+        "recognises that an ESM-only package with engines >=22.12 fails attw's default profile by design",
+        "sets the esm-only profile instead of adding a CommonJS build or ignoring single rules"
+      ]
     }
   ]
 }

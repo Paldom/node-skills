@@ -46,9 +46,15 @@ Apply all unconditionally. Never rely on implicit defaults — write the config 
     (GHSA-9pvf-vcx3-x239), `run:` blocks fetching with `git`/`gh`, and
     `repository:` pointed at an unrelated repo.
   - Everything else (e.g. `pnpm/action-setup`): pin to the **full 40-char commit SHA**
-    with a trailing version comment for reviewers. GitHub documents full-SHA pinning
-    as the only immutable way to consume an action — as of mid-2026
-    (verify: https://docs.github.com/en/actions/reference/security/secure-use).
+    with a trailing version comment for reviewers. Exception: the repo has
+    `.github/workflows/actions.lock`. This workflow lockfile (`gh actions-lock`, generally
+    available on github.com since 2026-10-28) also pins the actions inside actions, and
+    GitHub recommends it over SHA pinning
+    (verify: https://docs.github.com/en/actions/reference/security/secure-use). There,
+    keep readable tags and tell the user to run `gh actions-lock` after your edit: a
+    locked workflow whose new `uses:` is missing from the lock **fails at run time**.
+    Reusable workflows are never in the lock, pin them by SHA. Adopting the lockfile is
+    `node-supply-chain`'s job.
     Resolve the SHA at emit time; never invent one:
 
     ```bash
@@ -90,7 +96,8 @@ Apply all unconditionally. Never rely on implicit defaults — write the config 
   `yarn install --immutable`. Never bare `npm install` in CI.
 
 - **Audit with the bundled checker** (`scripts/check_workflows.py`): hard-errors on
-  missing or `write-all` top-level permissions, non-SHA-pinned third-party actions,
+  missing or `write-all` top-level permissions, third-party actions that are neither
+  SHA-pinned nor in `actions.lock`,
   official actions on mutable branch refs (`@main`/`@master`), EOL Node versions
   (matrix lists included), and aggregator result-checks that do not fail closed;
   `--require-merge-group` makes a missing `merge_group` an error for merge-queue
@@ -131,7 +138,7 @@ Preferred form — explicit matrix with a provenance comment (reviewable, determ
 strategy:
   fail-fast: false          # always explicit; report every failing line
   matrix:
-    # Derived 2026-07 from engines.node ">=22.12" ∩ non-EOL lines
+    # Derived 2026-12 from engines.node ">=22.12" ∩ non-EOL lines
     # (https://github.com/nodejs/Release). Re-derive when engines changes
     # or a line reaches EOL.
     node: ['22', '24', '26']
@@ -177,12 +184,15 @@ only an experimental leftover in 22/24 — as of mid-2026 (verify:
 https://github.com/nodejs/corepack and https://github.com/nodejs/nodejs.org/issues/7555).
 A pipeline assuming Corepack breaks the moment the matrix includes Node 26.
 
-Instead, use `pnpm/action-setup` (current major v6 as of mid-2026, verify:
+Instead, use `pnpm/action-setup` (current major v6 as of 2026-12, verify:
 https://github.com/pnpm/action-setup), which reads the pnpm version from the
 `packageManager` field in `package.json` — keep that field as the single source of
 truth and **omit** the action's `version:` input. Ordering is mandatory:
 `pnpm/action-setup` must run **before** `actions/setup-node` with `cache: pnpm`,
-because setup-node invokes `pnpm store path` during cache setup.
+because setup-node invokes `pnpm store path` during cache setup. On pnpm 11 and newer,
+`pnpm/setup` (v3) is the maintainers' one-step alternative: it installs pnpm and Node
+and runs `pnpm install` (set `require-lockfile: true` for a frozen one), in place of
+the last three steps below. Keep what the repo has; do not mix the two.
 
 ```yaml
 steps:
@@ -263,7 +273,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Derived 2026-07 from engines.node ∩ non-EOL lines — see matrix section.
+        # Derived 2026-12 from engines.node ∩ non-EOL lines — see matrix section.
         node: ['22', '24', '26']
     steps:
       - uses: actions/checkout@v7

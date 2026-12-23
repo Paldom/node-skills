@@ -38,8 +38,9 @@ permissions.
 4. **Merge queues**: every workflow backing a required check declares
    `merge_group` alongside `pull_request`, or the queue silently stalls.
 5. **Hygiene by construction**: top-level `permissions: contents: read`,
-   per-job elevation only; third-party actions SHA-pinned with version comment
-   (official `actions/*` by major tag + Dependabot); `concurrency` with
+   per-job elevation only; third-party actions SHA-pinned with version comment, or
+   in `actions.lock` when the repo has one (official `actions/*` by major tag +
+   Dependabot); `concurrency` with
    cancel-in-progress; `timeout-minutes` everywhere.
 6. **Speed work is measured work**: read run timings first; then lockfile-keyed
    caching, matrix pruning, suite splitting — never delete gates for speed
@@ -73,6 +74,6 @@ unpinned third-party actions; no default-broad permissions.
 
 - `references/ci-playbook.md` — engines-derived matrices, cache/pnpm setup,
   fail-closed aggregator YAML, merge_group, monorepo filtering, remote cache.
-- `scripts/check_workflows.py` — static workflow audit (unpinned third-party
-  actions, missing permissions, EOL node versions, aggregator/merge_group
+- `scripts/check_workflows.py` — static workflow audit (third-party actions neither
+  SHA-pinned nor locked, missing permissions, EOL node versions, aggregator/merge_group
   presence); non-zero exit on violations.

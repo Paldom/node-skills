@@ -61,7 +61,7 @@ by the runner's Node line; `release-please-action` v5 (v4 still widely used).
 ## Changesets configuration
 
 Write the full config; do not rely on generated defaults drifting across
-versions. Docs: https://github.com/changesets/changesets/blob/main/docs/config-file-options.md
+versions. Docs: https://changesets.dev/guide/config
 
 `.changeset/config.json` (keep the `$schema` line `npx changeset init` writes
 for your installed version):
@@ -82,7 +82,7 @@ for your installed version):
 
 - `access: "public"` is mandatory for scoped public packages — the default is
   `restricted` and the publish will fail or go private.
-- `baseBranch` defaults to `master`; set it explicitly.
+- `baseBranch` defaults to `main` in CLI 3 and to `master` in v2; set it explicitly.
 - `fixed`: packages that always bump together to the same version;
   `linked`: packages that share a version number when bumped.
 - Flow: contributors run `npx changeset` in PRs; `changesets/action` opens a
@@ -117,7 +117,7 @@ default preset:
 - It still needs a GitHub token (`GITHUB_TOKEN`) with `contents: write` to push
   the tag and create the release.
 - **Half-release failure mode**: core creates and pushes the git tag *before*
-  any plugin's publish step (steps: … → Create Git tag → Prepare → Publish;
+  any plugin's publish step (steps: … → Prepare → Create Git tag → Publish;
   verify: https://github.com/semantic-release/semantic-release#release-steps).
   Plugin order (`npm` before `github`) only orders publish-step plugins — a
   failed `npm publish` still leaves a pushed tag with nothing on the registry,
@@ -197,16 +197,18 @@ Prefer OIDC over any npm token in CI. All facts below are as of mid-2026
   https://docs.npmjs.com/cli/v11/commands/npm-trust/). Up to **10** trusted
   publisher configurations per package; any matching one authorizes, so adding a
   restrictive config never constrains a permissive one (and the change is not
-  retroactive). Configs created after **2026-09-03** default to allowing
-  `npm stage publish` only —
-  select direct `npm publish` explicitly if the workflow publishes straight to
-  `latest` (configs from before 2026-05-20 allow publish only).
+  retroactive). Configs created after **2026-09-03** always allow
+  `npm stage publish`; direct `npm publish` and `npm dist-tag` are two separate
+  opt-ins. Select direct publish if the workflow publishes straight to `latest`
+  (configs from before 2026-05-20 allow publish only).
 - **A new configuration expires after 2 days** without a successful publish; it can then
   only be deleted and created again. Register it right before the first OIDC release,
   not while the pipeline is still being written.
 - Matching is **exact and case-sensitive**: owner, repository name, and
   workflow **filename only** (with `.yml`/`.yaml` extension, no path).
-  Renaming the workflow file breaks publishing until you update the config.
+  npm does not check the values when you save them; a typo shows up as `ENEEDAUTH`
+  at publish time. A saved config cannot be edited: after renaming the workflow file,
+  delete the config and create a new one (the 2-day clock starts again).
 - **`workflow_call` caveat**: if a reusable workflow runs `npm publish`,
   validation matches the *calling* (parent) workflow's filename, not the child
   containing the publish step — configure the parent's filename, and grant
@@ -229,6 +231,11 @@ the registry before a trusted publisher can be configured, as of mid-2026
 (verify: https://github.com/npm/cli/issues/8544 — open feature request to
 allow OIDC for initial versions; PyPI-style pre-registration does not exist on
 npm yet).
+
+A maintainer can also create the package with an interactive `npm stage publish`: npm
+puts up a public placeholder `0.0.0-stage`, and the real version stays hidden until it
+is approved with 2FA (https://docs.npmjs.com/staged-publishing/). Use it when the first
+version needs a second look before anyone can install it.
 
 Safe bootstrap procedure for a new package:
 
@@ -256,8 +263,9 @@ and https://docs.npmjs.com/about-access-tokens/):
   (verify at use time).
 - Token landscape: classic tokens are revoked and can no longer be created
   (since late 2025); granular write tokens default to **7-day** expiry with a
-  **90-day maximum** lifetime. Do not build release automation on tokens —
-  they now expire by design.
+  **90-day maximum** lifetime, and in **January 2027** bypass-2FA tokens lose direct
+  publishing: what remains is a "Read and write (stage only)" token plus an approval.
+  Do not build release automation on tokens — they now expire by design.
 
 ## Staged publishing
 
@@ -269,14 +277,14 @@ configurations (since 2026-09-03) — verify at use time
   live; a maintainer reviews (`npm stage list` / `view` / `download`) and
   approves with `npm stage approve <stage-id>` — approval always prompts 2FA,
   staging itself never does, which makes staging CI-friendly.
-- Requires npm CLI >= 11.15.0, Node >= 22.14.0, a 2FA-enabled npm account, and
-  the package must already exist (staging cannot bootstrap a new package
-  either).
-- Trusted publisher configs distinguish `--allow-publish` vs
-  `--allow-stage-publish`; grant only the one your workflow uses.
+- Requires npm CLI >= 11.15.0, Node >= 22.14.0 and a 2FA-enabled npm account. The
+  approve button stays disabled until npm's malware scan of the upload is done.
+- `npm trust github` still wants a permission named: `--allow-stage-publish` for this
+  flow, `--allow-publish` only when the workflow publishes directly.
 - Use it when you want an OIDC pipeline *plus* a human 2FA gate on the exact
-  bytes going live. Note tool support may lag (e.g. `changeset publish`
-  integration — verify at use time).
+  bytes going live; npm recommends stage-only configs. In the workflow below,
+  `npm stage publish <tarball>` replaces `npm publish <tarball>`. Changesets: CLI >= 3.1
+  has `changeset publish --stage`, or `"stagedPublishing": true` in the config.
 
 ## Minimal publish workflow (GitHub Actions)
 
@@ -306,6 +314,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          package-manager-cache: false   # a poisoned cache must not reach a release build
           registry-url: "https://registry.npmjs.org"   # v7 no longer exports a dummy NODE_AUTH_TOKEN — fine for OIDC; Yarn Classic/old npm now fail loudly without a token
       - name: Ensure npm supports trusted publishing (runner images ship npm 10.x)
         run: |
@@ -324,6 +333,7 @@ jobs:
             echo "these files must not ship — fix package.json#files"; exit 1
           fi
           npx -y publint@0.3.25 --strict "$RUNNER_TEMP"/pkg/*.tgz
+          # ESM-only package: commit .attw.json with {"profile": "esm-only"}, or this always fails
           npx -y @arethetypeswrong/cli@0.18.6 "$RUNNER_TEMP"/pkg/*.tgz
       - name: Publish (idempotent)
         run: |
@@ -344,7 +354,8 @@ provenance by default. For Changesets, replace the publish step with
 input names: `version-script` / `publish-script`; pass `github-token:`
 explicitly) and give that job `contents: write` + `pull-requests: write` (it
 pushes the Version Packages PR) in a *separate* job from the OIDC publish where
-possible.
+possible. CLI 3 keeps the "publish what was checked" rule: `changeset pack`, run the
+gate on those tarballs, then `changeset publish --from-pack-dir <dir>`.
 
 ## Partial-failure ordering
 
@@ -381,7 +392,8 @@ GitHub Release). Decide the order and make every step idempotent:
 - semantic-release: channels come from `branches` config (`next` branch →
   `next` dist-tag, above).
 - Fix a mistagged publish with `npm dist-tag add pkg@1.4.2 latest` — dist-tag
-  moves are instant and don't republish.
+  moves are instant and don't republish. From CI this works over OIDC when the trusted
+  publisher has "Allow npm dist-tag" (npm >= 11.21 or >= 12.2).
 
 ## Routing
 

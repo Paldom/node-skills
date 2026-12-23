@@ -23,7 +23,7 @@
     },
     {
       "title": "Guard the pipeline",
-      "description": "CI that fails closed and dependencies that cannot sneak malware in - engines-derived matrices, cooldowns, pinned actions.",
+      "description": "CI that fails closed and fewer ways in for a bad dependency - matrices from your engines field, cooldowns, install-script policy, pinned actions.",
       "skills": [
         "node-ci",
         "node-supply-chain"

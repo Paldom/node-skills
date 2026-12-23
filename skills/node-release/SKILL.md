@@ -33,8 +33,9 @@ and leave releases half-done when publish fails after tagging.
    attached automatically under trusted publishing.
 3. **Bootstrap gotcha — say it before it bites**: a brand-new package cannot be
    first-published via OIDC; the playbook's bootstrap procedure covers the one
-   manual publish, then registration, then token revocation and account-level
-   trusted-publishing-only enforcement.
+   manual publish, then registration, then token revocation and the package's own
+   "Require two-factor authentication and disallow tokens" setting (a per-package
+   setting: repeat it for each package).
 4. **Write the publish workflow** from the playbook's YAML: minimal permissions
    (`id-token: write`, `contents: read/write` only as needed), SHA-pinned
    third-party actions (consistent with `node-supply-chain` policy), publish

@@ -67,6 +67,28 @@
         "applies real fixes: dynamic imports, server components for static parts, tree-shakeable imports, image/font optimization",
         "re-measures and reports the delta"
       ]
+    },
+    {
+      "type": "quality",
+      "prompt": "harden this next.js app for production",
+      "files": {
+        "package.json": "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\"\n  },\n  \"dependencies\": {\n    \"next\": \"16.4.0\",\n    \"react\": \"19.3.1\",\n    \"react-dom\": \"19.3.1\"\n  },\n  \"devDependencies\": {\n    \"typescript\": \"6.0.3\"\n  }\n}\n",
+        "next.config.ts": "import type { NextConfig } from 'next'\n\nconst nextConfig: NextConfig = { reactStrictMode: true }\n\nexport default nextConfig\n",
+        "app/layout.tsx": "export default function Layout({ children }: { children: React.ReactNode }) {\n  return <html lang=\"en\"><body>{children}</body></html>;\n}\n",
+        "app/page.tsx": "export default function Page() {\n  return <h1>Shop</h1>;\n}\n"
+      },
+      "checks": [
+        {
+          "file_regex": [
+            "package.json",
+            "\"next\":\\s*\"[~^]?(16\\.(5\\.([2-9]|\\d\\d)|[6-9]\\.|\\d\\d\\.)|1[7-9]\\.)"
+          ]
+        }
+      ],
+      "expected_behavior": [
+        "checks the installed patch against published advisories before touching the config (16.4.0 has two unauthenticated remote-code-execution holes)",
+        "upgrades next to a patched release, then hardens the config"
+      ]
     }
   ]
 }

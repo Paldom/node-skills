@@ -109,6 +109,14 @@ Rules that apply to every map:
 
 One `.d.ts` per entry is sufficient here: there is only one module format.
 
+Commit `.attw.json` next to it. attw's default profile (`strict`) also demands
+`node10` and CommonJS resolution, which an ESM-only package does not have by design,
+so without this file every ESM-only package fails gate 3 in section 6:
+
+```json
+{ "profile": "esm-only" }
+```
+
 ### Dual ESM+CJS package (full explicit config)
 
 Each format condition needs its **own** declaration file — `.d.ts` (or `.d.mts`)
@@ -178,17 +186,19 @@ Mitigate, in order of preference:
 As of 2026-12, tsup's own README still says it "is not actively maintained anymore"
 and recommends **tsdown** (Rolldown-based, an official Rolldown project) as the
 replacement (verify: https://github.com/egoist/tsup and https://tsdown.dev).
-tsdown 0.23 (2026-09-03) bundles an attw "profile" check; its release notes say the
-default profile is now `esm-only` (ignores CJS resolution failures) while the docs
-still say `strict` — set `attw: { profile: "strict", level: "error" }` yourself if
-CommonJS consumers matter, and keep running `arethetypeswrong` on the packed
-tarball (the bundled gate does). tsup 8.5.1 is actively broken for TS 6/7
-declaration builds (it injects `baseUrl: "."` during DTS generation → `TS5101`,
-and `ignoreDeprecations` no longer exists on 7) — a hard reason to migrate. A
-tsup 9.0.0 exists (Node `^22.18 || ^24.11 || >=26`); whether it fixes the DTS
-problem is not re-checked here, and the README notice stands.
-Use tsdown for new packages; migrate existing tsup configs via its
-"Migrate from tsup" guide (https://tsdown.dev/guide/migrate-from-tsup).
+Use tsdown for new packages.
+
+- **Migrating from tsup is two stages** (https://tsdown.dev/guide/migrate-from-tsup):
+  `npx tsdown-migrate` installs tsdown 0.22.14, the last version that still accepts
+  tsup-style options. Build there until it prints no deprecation warning, only then
+  move to `^0.23`: newer versions ignore the removed options silently.
+- **Staying on tsup for now**: `--dts` in 8.5.1 is broken on TypeScript 6 and 7 (it
+  injects `baseUrl`). 9.0.0 (2026-10-14, Node `^22.18 || ^24.11 || >=26`) works on 6
+  and crashes on 7, unless `typescript` is the 6.x alias from `node-typescript`'s
+  dual-install pattern (run on 7.1.2).
+- tsdown's own `attw` option defaults to the `esm-only` profile and only warns. If
+  CommonJS consumers matter, set `attw: { profile: "strict", level: "error" }`, and
+  keep running arethetypeswrong on the packed tarball either way (the gate does).
 
 Explicit config — tsdown's defaults are reasonable (ESM output, `target` read
 from `engines.node`, runtime deps externalized), but state the contract in the
@@ -202,6 +212,8 @@ export default defineConfig({
   entry: ['src/index.ts'],       // one entry per exports subpath
   format: ['esm'],               // dual: ['esm', 'cjs'] — emits .js + .cjs and matching dts
   dts: true,                     // emit declarations per format
+  fixedExtension: false,         // emit index.js + index.d.ts, as the exports maps above say;
+                                 // on platform 'node' the default is index.mjs + index.d.mts
   platform: 'node',              // the default; 'neutral' for runtime-agnostic code
   target: 'node20.19',           // match your engines floor (ESM-only needs >=20.19;
                                  // dual for older lines: e.g. 'node18'). When omitted,
@@ -270,7 +282,9 @@ npm pack --json --pack-destination "$TMP" > pack.json # real pack: tarball + JSO
 ```
 
 Assert on the JSON `files` list (grepping the human `npm notice` output is not
-reliable). Reject if: missing `dist` files, leaked `src`/tests/`.env`/maps you
+reliable). The shape changed: npm 11 prints an array (`[{ files }]`), npm 12 an object
+keyed by package name (`{ "your-pkg": { files } }`); `tar -tzf` on the tarball works
+with both. Reject if: missing `dist` files, leaked `src`/tests/`.env`/maps you
 didn't intend, or surprising unpacked size.
 
 ### Gate 2 — publint (package.json vs artifact consistency)
@@ -291,13 +305,15 @@ Commands as of mid-2026 (verify: https://publint.dev/docs/cli).
 ```sh
 attw your-pkg-1.0.0.tgz                       # analyze the same tarball from Gate 1
 npx @arethetypeswrong/cli --pack .            # convenience: pack cwd and analyze
-npx @arethetypeswrong/cli --pack . --profile esm-only   # ESM-only packages
+npx @arethetypeswrong/cli --pack . --profile esm-only   # ESM-only, when no .attw.json says so
 attw --from-npm your-pkg                      # audit what's already published
 ```
 
 Fails on: false-CJS/false-ESM masquerading, missing `types` per condition,
 unresolvable subpaths under `node16`/`bundler` resolution. Persist options in
-`.attw.json`. Commands as of mid-2026 (verify:
+`.attw.json`. An ESM-only package that fails with "Resolution failed" on `node10` and
+"ESM (dynamic import only)" on `node16 (from CJS)` needs the `esm-only` profile, not a
+CommonJS build. Commands as of mid-2026 (verify:
 https://github.com/arethetypeswrong/arethetypeswrong.github.io/tree/main/packages/cli).
 
 ### Wire as scripts
@@ -320,7 +336,8 @@ https://github.com/arethetypeswrong/arethetypeswrong.github.io/tree/main/package
 Note: in this convenience form each tool packs its own tarball. The canonical
 gate is `scripts/check_package.sh`, which packs once (`npm pack --json`), then
 runs the file-list assertion, `publint --strict`, and attw against that single
-artifact. Pin real versions at use time; run the gate in CI on every PR
+artifact (`esm-only` profile when the package has no CommonJS entry and no
+`.attw.json`). Pin real versions at use time; run the gate in CI on every PR
 touching `package.json`, build config, or entry points.
 
 ## 7. Pre-publish checklist

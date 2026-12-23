@@ -2,10 +2,10 @@
 """Static audit of GitHub Actions workflows for Node-CI hygiene.
 
 Usage: check_workflows.py [--root DIR] [--require-merge-group]
-ERROR (exit 1): third-party action not SHA-pinned, official action on a mutable
-branch ref (@main/@master), EOL Node versions (incl. matrix lists), missing or
-write-all top-level permissions, aggregator result-check that ignores
-cancelled/skipped. WARN: missing merge_group (ERROR with --require-merge-group,
+ERROR (exit 1): third-party action neither SHA-pinned nor in `actions.lock`, official
+action on a mutable branch ref (@main/@master), EOL Node versions (incl. matrix
+lists), missing or write-all top-level permissions, aggregator result-check that
+ignores cancelled/skipped. WARN: missing merge_group (ERROR with --require-merge-group,
 for repos using merge queues), missing timeout/concurrency. Line-based (stdlib
 only) - it flags, humans/agents fix. EOL list is version-gated: update when
 Node lines change status.
@@ -20,14 +20,43 @@ from pathlib import Path
 
 # Verify against https://nodejs.org/en/about/previous-releases when editing.
 # Odd majors up to 25 were never LTS (25 → EOL 2026-06-01). From 27 on every major is.
-EOL_NODE = {"14", "15", "16", "17", "18", "19", "20", "21", "23", "25"}
+EOL_NODE = {*range(22), 23, 25}
 OFFICIAL_PREFIXES = ("actions/", "github/")
 USES_RE = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)(\s*#.*)?$")
 SHA_RE = re.compile(r"@[0-9a-f]{40}$")
 MAJOR_TAG_RE = re.compile(r"@v\d+(\.\d+){0,2}$")
-NODE_VER_RE = re.compile(r"node-version[^\n]*?[\"'\[]?(\d{2})")
-# matrix lists like `node: [20, 22]` / `node-version: [ '20.x', 22 ]`
-MATRIX_LIST_RE = re.compile(r"^\s*node(?:-version)?:\s*\[([^\]]*)\]", re.M)
+# `node: 22`, `node-version: [ '20.x', 22 ]` (also over several lines) or a block list.
+NODE_VALUE_RE = re.compile(
+    r"""(?mi)(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)["']?node(?:[-_]?versions?)?["']?:[ \t]*"""
+    r"""(\[[^\]]*\]|[^\s,}][^\n,}]*|(?:\n[ \t]*-[ \t][^\n:]*)+)"""
+)
+
+
+def eol_node(live: str) -> list[int]:
+    """EOL majors a (comment-free) workflow asks for. `>=18` resolves to a current line."""
+    values = " ".join(NODE_VALUE_RE.findall(live))
+    values = re.sub(r">=?\s*v?[\d.]+", "", values)
+    majors = re.findall(r"(?<![\w.])v?(\d+)(?:\.[\dx*]+)*", values)
+    return sorted({int(m) for m in majors} & EOL_NODE)
+
+
+def locked_actions(wf_dir: Path) -> dict[str, set[str]]:
+    """Workflow file name -> the (lowercased) references `gh actions-lock` pinned for it."""
+    lock = wf_dir / "actions.lock"
+    text = lock.read_text(encoding="utf-8", errors="replace") if lock.is_file() else ""
+    out: dict[str, set[str]] = {}
+    section, refs = "", None
+    for ln in text.splitlines():
+        if re.match(r"\S", ln):
+            section = ln.split(":")[0]
+        elif section == "workflows":
+            name = re.match(r"""\s+["']?\.github/workflows/([^"':]+)["']?:""", ln)
+            ref = re.match(r"""\s+-\s*["']?([^"'\s]+)""", ln)
+            if name:
+                refs = out.setdefault(name.group(1), set())
+            elif ref and refs is not None:
+                refs.add(ref.group(1).lower())
+    return out
 
 
 def job_blocks(text: str) -> list[tuple[str, list[str], list[str]]]:
@@ -211,8 +240,10 @@ def main() -> int:
         print("FAIL: 1 error(s)")
         return 1
 
+    locked = locked_actions(wf_dir)
     for f in files:
         text = f.read_text(encoding="utf-8", errors="replace")
+        live = "\n".join(re.sub(r"(^|\s)#.*$", "", ln) for ln in text.splitlines())
         rel = f.relative_to(root)
         if not re.search(r"^permissions:", text, re.M):
             report("ERROR", f"{rel}: no top-level permissions block (default token is too broad)")
@@ -222,8 +253,11 @@ def main() -> int:
             m = USES_RE.match(ln)
             if not m:
                 continue
-            action = m.group(1)
-            if action.startswith("./") or action.startswith("docker://"):
+            action = m.group(1).strip("\"'")
+            # `$/` is this repository; the lockfile covers steps, not reusable workflows.
+            if action.startswith(("./", "$/", "docker://")):
+                continue
+            if action.lower() in locked.get(f.name, ()):
                 continue
             name = action.split("@")[0]
             official = any(name.startswith(p) for p in OFFICIAL_PREFIXES)
@@ -235,19 +269,9 @@ def main() -> int:
                     f"{rel}:{i}: official action on a mutable ref: {action} "
                     "(use @vN or a full SHA, never @main)",
                 )
-        # EOL Node lines - both node-version keys and matrix lists.
-        for m in NODE_VER_RE.finditer(text):
-            if m.group(1) in EOL_NODE:
-                report(
-                    "ERROR",
-                    f"{rel}: Node {m.group(1)} referenced - EOL line (verify against nodejs.org)",
-                )
-        for m in MATRIX_LIST_RE.finditer(text):
-            for v in re.findall(r"\d{2}", m.group(1)):
-                if v in EOL_NODE:
-                    report("ERROR", f"{rel}: Node {v} in matrix list - EOL line")
-        # Only the `on:` declaration, without comments: scalar, list or mapping form.
-        live = "\n".join(re.sub(r"(^|\s)#.*$", "", ln) for ln in text.splitlines())
+        for v in eol_node(live):
+            report("ERROR", f"{rel}: Node {v} is an EOL line (verify against nodejs.org)")
+        # Only the `on:` declaration: scalar, list or mapping form.
         on = re.search(r"""(?m)^["']?on["']?:(.*(?:\n(?:[ \t-].*|[ \t]*))*)""", live)
         triggers = set(re.findall(r"[a-z_]+", on.group(1))) if on else set()
         if "pull_request" in triggers and "merge_group" not in triggers:

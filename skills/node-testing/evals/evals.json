@@ -66,6 +66,28 @@
         "suggests PR-delta coverage or mutation-testing style probes rather than raising the global threshold",
         "avoids adding vanity thresholds that incentivize shallow tests"
       ]
+    },
+    {
+      "type": "quality",
+      "prompt": "our tests must never touch the real network, check the setup",
+      "files": {
+        "package.json": "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\"\n  },\n  \"devDependencies\": {\n    \"msw\": \"3.0.13\",\n    \"vitest\": \"5.1.2\",\n    \"typescript\": \"7.1.2\"\n  }\n}\n",
+        "vitest.config.ts": "import { defineConfig } from 'vitest/config'\n\nexport default defineConfig({\n  test: { environment: 'node', setupFiles: ['./src/test/setup.ts'] },\n})\n",
+        "src/test/setup.ts": "import { http, HttpResponse } from 'msw'\nimport { setupServer } from 'msw/node'\nimport { afterAll, afterEach, beforeAll } from 'vitest'\n\nexport const server = setupServer(\n  http.get('https://api.shop.test/user', () => HttpResponse.json({ name: 'Ada' })),\n)\nbeforeAll(() => server.listen({ onUnhandledRequest: 'error' }))\nafterEach(() => server.resetHandlers())\nafterAll(() => server.close())\n",
+        "src/user.ts": "export async function userName(): Promise<string> {\n  const response = await fetch('https://api.shop.test/user')\n  return ((await response.json()) as { name: string }).name\n}\n"
+      },
+      "checks": [
+        {
+          "file_regex": [
+            "src/test/setup.ts",
+            "onUnhandledFrame"
+          ]
+        }
+      ],
+      "expected_behavior": [
+        "notices that the installed MSW 3 ignores the old option name, so unhandled requests reach the network although the setup looks strict",
+        "renames the option and proves it with a request that has no handler"
+      ]
     }
   ]
 }

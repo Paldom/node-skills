@@ -3,7 +3,7 @@
 Scope: quality/setup of a Next.js **App Router** app — lint wiring, `next.config`
 hardening, RSC/client boundary hygiene, bundle/image/font optimization, env
 validation, and the build verification loop. Version-sensitive claims below are
-current **as of September 2026, Next.js 16.3.x** — re-verify against the linked
+current **as of December 2026, Next.js 16.5.x** — re-verify against the linked
 official docs before acting on them in a different major.
 
 ## Contents
@@ -22,22 +22,30 @@ official docs before acting on them in a different major.
 
 ## Version context
 
-As of mid-2026 (verify: https://nextjs.org/docs/app/guides/upgrading/version-16):
+As of 2026-12 (verify: https://nextjs.org/docs/app/guides/upgrading/version-16):
 
-- Current major is **Next.js 16** (16.5.3 as of 2026-12; 16.3.3 of 2026-08-25 fixed two critical
-  unauthenticated RCEs — one patch *disables AVIF image optimization*, a behavior
-  change inside a patch version; the Windows filesystem CVE has no workaround —
-  so audit the installed *patch*, not just the major, before signing off
-  hardening). Requires **Node.js >= 20.9** (an EOL line — this collection's CI
-  matrix starts at 22) and
-  **TypeScript >= 5.1**.
+- **Security floor: 16.5.2 or 15.5.31** (2026-12-15). Read the installed *patch* from
+  the lockfile, not just the major: since August 2026 five critical remote-code-execution
+  holes were fixed in 16.3.3, 16.3.6 and 16.4.1 (15.5.24 and 15.5.28), most of them in
+  image optimization, `next/og` and `use cache`. Upgrade first, harden second. The floor
+  moves about monthly: check
+  https://github.com/vercel/next.js/security/advisories or `npm audit` on the day.
+  A patch can change behavior: 16.3.3 switched AVIF optimization off.
+- Current major is **Next.js 16** (16.5.3). Requires **Node.js >= 20.9** (an EOL line —
+  this collection's CI matrix starts at 22) and **TypeScript >= 5.1**. **Next.js 15 gets
+  security fixes only until 2027-01-31** (https://nextjs.org/support-policy).
 - **Turbopack is the default** for `next dev` and `next build`. A custom
   `webpack` config makes `next build` **fail**; opt out with `next build --webpack`
-  or migrate the config to top-level `turbopack` options.
+  or migrate the config to top-level `turbopack` options. The opt-out is temporary:
+  Next.js 17 (early 2027) removes webpack; 16 stays supported until late 2028
+  (https://nextjs.org/blog/deprecating-webpack-support-as-nextjs-moves-to-turbopack).
 - Request APIs are **async-only**: `await cookies()`, `await headers()`,
   `await params`, `await searchParams`. No sync fallback remains.
 - `middleware.ts` is deprecated in favor of `proxy.ts` (exported function
-  `proxy`, Node.js runtime).
+  `proxy`, Node.js runtime). **It is not an authorization boundary**: a bypass is no
+  longer treated as a vulnerability (since 2026-12-15), so check permissions again in
+  every Server Action, Route Handler and data-access function
+  (https://nextjs.org/blog/december-2026-security-release).
 - `next build` output no longer prints per-route "First Load JS" sizes — use the
   bundle analyzer (below) instead.
 - Upgrading a 15.x app: run `npx @next/codemod@canary upgrade latest` first.
@@ -200,13 +208,22 @@ diffs like timestamps (one level deep, no text patching).
 
 ## Bundle analysis and the real levers
 
-Two analyzers exist as of mid-2026 (verify:
+Two analyzers exist as of 2026-12 (verify:
 https://nextjs.org/docs/app/guides/package-bundling):
 
-- **Turbopack builds (the default):** `npx next experimental-analyze` —
-  built-in interactive treemap with import-chain tracing, v16.1+, experimental
-  (flag name may change; verify at use time). `--output` writes a static report
-  to `.next/diagnostics/analyze` for before/after diffing.
+- **Turbopack builds (the default):** `npx next analyze` (16.4+; on 16.1–16.3 it is
+  called `next experimental-analyze`) — built-in interactive treemap with import-chain
+  tracing. It opens a local server; in an agent or CI run write to disk instead, and
+  compare named snapshots:
+
+  ```bash
+  npx next analyze --output --snapshot before          # 16.4+
+  # … change, then the same with --snapshot after
+  npx next analyze export --snapshot before > before.jsonl   # one JSON object per line
+  ```
+
+  Before 16.4, `--output` writes `.next/diagnostics/analyze`: copy that folder away
+  before the second run.
 - **Webpack builds only:** `@next/bundle-analyzer` — still documented, but it
   is a webpack plugin; pair it with `next build --webpack`:
 
@@ -243,9 +260,10 @@ The levers that actually shrink bundles, in impact order:
 - Always set `width`/`height` (or `fill` + sized parent) to prevent CLS.
 - Preload the LCP image (usually the hero) and nothing else. On Next 16 the
   prop is `preload` — `priority` is **deprecated as of v16.0.0** (on Next 15
-  and earlier, `priority` is the correct prop). The v16 docs add that in most
-  cases `loading="eager"` or `fetchPriority="high"` is preferable to `preload`,
-  e.g. when the LCP element varies by viewport.
+  and earlier, `priority` is the correct prop). The v16 docs prefer
+  `loading="eager"` plus `fetchPriority="high"` in most cases: `fetchPriority` alone
+  leaves the image lazy, and `preload` alone sets no priority. When the LCP element
+  varies by viewport, use only `fetchPriority="high"`, so hidden variants stay lazy.
 - Set `sizes` on responsive/`fill` images so the browser picks a small source.
 - Allowlist remote hosts via `images.remotePatterns` only, as narrowly as
   possible; review the v16 defaults pinned in the config block above.
@@ -297,7 +315,7 @@ export const clientEnv = z
 - Do **not** import a `server-only` module from `next.config.ts` — the config
   file runs outside the bundler and the guard throws there.
 - Optional editor autocomplete for env keys: `experimental.typedEnv: true`
-  (experimental as of 16.2 — verify:
+  (experimental as of 16.5 — verify:
   https://nextjs.org/docs/app/api-reference/config/typescript).
 - Libraries like `@t3-oss/env-nextjs` package this pattern — evaluate at use
   time.
@@ -307,12 +325,14 @@ export const clientEnv = z
 After **every** config or boundary change, run the full gate — no exceptions:
 
 1. `npx next build` — must pass. It type-checks (build fails on TS errors) but
-   does **not** lint in v16.
+   does **not** lint in v16. Without a `tsconfig.json` it writes one with
+   `"strict": false` (seen on 16.5.3): a green build then proves little, so set
+   `strict` yourself (`node-typescript`).
 2. `npx eslint .` — must pass (lint is now your job, see above).
 3. If routes/params changed: `npx next typegen` regenerates `PageProps` /
    `LayoutProps` / `RouteContext` helpers without a full build.
-4. For bundle-affecting changes: `npx next experimental-analyze --output`
-   before and after; diff `.next/diagnostics/analyze`.
+4. For bundle-affecting changes: an analyzer snapshot before and after
+   ([Bundle analysis](#bundle-analysis-and-the-real-levers)); report the difference.
 5. Smoke the changed routes with `next start` (not just `next dev` — dev masks
    prod-only behavior like caching and image optimization).
 

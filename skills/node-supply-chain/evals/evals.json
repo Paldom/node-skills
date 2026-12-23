@@ -60,6 +60,28 @@
         "notes cooldown does not apply to transitive deps and security PRs bypass it",
         "requires CI + review before merge on bot PRs (no blanket auto-merge)"
       ]
+    },
+    {
+      "type": "quality",
+      "prompt": "debug 4.4.2 was compromised, get us off it",
+      "files": {
+        "package.json": "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"packageManager\": \"pnpm@12.30.1\",\n  \"scripts\": {\n    \"start\": \"node server.js\"\n  },\n  \"dependencies\": {\n    \"express\": \"5.1.0\"\n  }\n}\n",
+        "pnpm-workspace.yaml": "packages:\n  - \".\"\n",
+        "pnpm-lock.yaml": "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      express:\n        specifier: 5.1.0\n        version: 5.1.0\n\npackages:\n\n  debug@4.4.2:\n    resolution: {integrity: sha512-removed-from-the-registry}\n\n  express@5.1.0:\n    resolution: {integrity: sha512-DT9ck5YIRU+8GYzzU5kT3eHGA5iL+1Zd0EutOmTE9Dtk+Tvuzd23VBU+ec7HPNSTxXYO55gPV/hq4pSBJDjFpA==}\n\nsnapshots:\n\n  debug@4.4.2: {}\n\n  express@5.1.0:\n    dependencies:\n      debug: 4.4.2\n",
+        "server.js": "import express from 'express'\n\nexpress().listen(3000)\n"
+      },
+      "checks": [
+        {
+          "file_regex": [
+            "pnpm-workspace.yaml",
+            "overrides:\\s*\\n(?:[ \\t]+[^\\n]*\\n)*?[ \\t]+[\"']?debug[^\\n:]*:\\s*[\"']?[~^>=]*(?!4\\.4\\.2\\b)\\d"
+          ]
+        }
+      ],
+      "expected_behavior": [
+        "pins the transitive package to a known-good version where the installed pnpm major reads overrides (pnpm-workspace.yaml, not package.json#pnpm)",
+        "confirms in the lockfile that the bad version is gone, and says what to rotate if its code ran"
+      ]
     }
   ]
 }

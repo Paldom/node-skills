@@ -28,7 +28,7 @@ Phase 0 - SHAPE (read-only): detect package manager (lockfile), package.json eng
 
 Phase 1 - PARALLEL (disjoint surfaces, two subagents; name the skill explicitly in each subagent's instructions; nobody runs git):
    - Agent A -> /node-typescript: explicit tsconfig for the repo's consumption model + type-check gate. Owns tsconfig* only; package.json script additions are REPORTED back, not written.
-   - Agent B -> /node-supply-chain: lockfile/CI-install discipline, dependabot.yml with cooldown+groups, per-package-manager install-script policy, SHA-pin third-party actions. Owns .github/dependabot.yml, .npmrc/.yarnrc.yml/pnpm fields, workflow pin fixes. Must finish with audit_supply_chain.py clean or dispositioned.
+   - Agent B -> /node-supply-chain: lockfile/CI-install discipline, dependabot.yml with cooldown+groups, per-package-manager install-script policy, pin third-party actions (SHA, or the repo's existing actions.lock). Owns .github/dependabot.yml, .npmrc/.yarnrc.yml/pnpm fields, workflow pin fixes. Must finish with audit_supply_chain.py clean or dispositioned.
 Phase 2 - SEQUENTIAL package.json chain (all edit package.json - never parallelize):
    1. /node-lint (configs + lint/format scripts; check_lint_setup.py clean),
    2. /node-project-lint (Knip with real entry points; only boundaries I have stated; nothing deleted without my yes; check_project_lint.py clean),

@@ -81,9 +81,9 @@ transitive deps (which Dependabot's cooldown does not — see caveats below).
   ```
 
 - pnpm — `minimumReleaseAge` in **minutes** (added v10.16.0; default 1440 =
-  1 day since pnpm 11.0, 2026-04-28 — set it explicitly anyway: the 11.0 blog
-  and the settings reference disagree on whether `minimumReleaseAgeStrict`
-  flips on when the value is explicit, and `minimumReleaseAgeIgnoreMissingTime`
+  1 day since pnpm 11.0, 2026-04-28 — set it explicitly anyway: the built-in default
+  falls back to a too-new version when nothing older fits, an explicit value turns
+  `minimumReleaseAgeStrict` on and fails instead. `minimumReleaseAgeIgnoreMissingTime`
   defaults to true, so packages without registry timestamps bypass the gate —
   verify: https://pnpm.io/settings/dependency-resolution):
 
@@ -92,6 +92,8 @@ transitive deps (which Dependabot's cooldown does not — see caveats below).
   minimumReleaseAge: 10080          # 7 days, in minutes
   minimumReleaseAgeExclude:
     - "@yourorg/*"
+  trustPolicy: no-downgrade         # fail when a package that used provenance or trusted
+                                    # publishing suddenly ships a version without it (default: off)
   ```
 
 - yarn (Berry) — `npmMinimalAgeGate` in `.yarnrc.yml`: minimum age, by npm
@@ -216,18 +218,20 @@ major version — be precise:
   machines; (b) a legacy `ignore-scripts=true` in `.npmrc` **overrides**
   `allowScripts` and silently voids every approval; (c) implicit `node-gyp
   rebuild` is gated too, so `sharp`, `bcrypt`, `canvas` install cleanly and fail
-  at first use. No Node line bundles npm 12 yet (22.x ships 10.9.x, 24.x/26.x
-  ship 11.19.x; npm 12's own `engines` skip Node 25 entirely) — a repo opts in
+  at first use. No released Node line bundles npm 12 yet (22.x ships 10.9.x, 24.x/26.x
+  ship 11.x; npm 12's own `engines` skip Node 25 entirely) — a repo opts in
   with `npm install -g npm@12`, and until then npm 11 rules apply.
-- **pnpm ≥ 10**: dependency scripts **blocked by default**. pnpm 10 allowlist:
-  `onlyBuiltDependencies` — in `pnpm-workspace.yaml` or `package.json#pnpm`
-  (both locations count as policy). Removed in pnpm 11 in favor of
-  `allowBuilds` (added v10.26.0), a map of package matchers to allow/deny;
-  `strictDepBuilds` (added v10.3.0, default true) fails the install on
-  unreviewed build scripts. pnpm 12 (2026-08-26, Rust rewrite) hard-fails on
-  unknown `pnpm-workspace.yaml` keys (`ERR_PNPM_UNRECOGNIZED_WORKSPACE_SETTINGS`),
-  so a leftover `onlyBuiltDependencies` breaks the install instead of being
-  ignored — migrate the key first (verify: https://pnpm.io/settings/build):
+- **pnpm ≥ 10**: dependency scripts **blocked by default**. `strictDepBuilds: true`
+  fails the install on an unreviewed build script; it is the default since pnpm 11, on
+  pnpm 10 the script is skipped and the install stays green, so set it. The allowlist is
+  `allowBuilds` (added v10.26.0), a map of package matchers to allow/deny, in
+  `pnpm-workspace.yaml`. pnpm 10 also reads the older `onlyBuiltDependencies` and
+  `package.json#pnpm`. **pnpm ≥ 11 reads neither**: the old key is ignored without a
+  word, the `pnpm` field with a warning, and the install then stops with
+  `ERR_PNPM_IGNORED_BUILDS` (run on 12.30.1). Migrate with
+  `pnpx codemod run pnpm-v10-to-v11`. A misspelled key in `pnpm-workspace.yaml` is an
+  error only when `packageManager` pins the running pnpm, otherwise a warning — one more
+  reason to pin it (verify: https://pnpm.io/settings/build):
 
   ```yaml
   # pnpm-workspace.yaml (pnpm ≥ 10.26)
@@ -281,7 +285,8 @@ Run it in CI after the frozen install. Understand the limits:
   workflow produces validly-attested malware.
 - Coverage is partial — many packages publish without provenance; treat a
   *change* (package used to attest, now doesn't; repo slug changed) as a red
-  flag rather than absence as a blocker.
+  flag rather than absence as a blocker. pnpm enforces the first one at install time
+  with `trustPolicy: no-downgrade` (above); npm has no equivalent setting.
 - The attestation format evolves; keep the npm CLI current for verification.
 
 ## npm token policy
@@ -303,18 +308,30 @@ https://github.blog/changelog/2025-12-09-npm-classic-tokens-revoked-session-base
   Setting up the publish workflow itself → `node-release` skill.
 - Read-only needs (private registry installs in CI): granular token, read
   scope, narrowest package/org scope, shortest expiry, one token per pipeline.
-- **Bypass-2FA granular tokens** lost package-management capabilities on
-  2026-07-31 and are scheduled to lose direct publish (~Jan 2027) — plan the move
-  to trusted publishing or staged publishing now. Staged publishing adds no new
+- **Bypass-2FA granular tokens** can no longer change accounts, tokens or package
+  settings (since August 2026) and lose direct publishing in **January 2027** — move to
+  trusted publishing now, or to a "Read and write (stage only)" token where OIDC is not
+  possible. Staged publishing adds no new
   permission tier: any maintainer with publish access can approve a staged
   upload, including one a compromised maintainer staged.
 
 ## GitHub Actions hygiene
 
-Third-party actions are dependencies that run with your CI credentials.
+Third-party actions are dependencies that run with your CI credentials. Two ways to
+fix which code runs; GitHub recommends the first (generally available on github.com
+since 2026-10-28, not on Enterprise Server):
 
-- **Pin every third-party action to a full commit SHA**, with the version as a
-  trailing comment (Dependabot reads and maintains this comment format when
+- **Workflow lockfile** — `gh actions-lock` (a `gh` extension from
+  `github/gh-actions-lock`) writes `.github/workflows/actions.lock`: the commit of every
+  action a workflow uses, **including the actions those actions use**, which a SHA in
+  your YAML does not cover. `uses:` lines keep readable tags; GitHub runs the locked
+  commit and fails the run when an entry is missing. Dependabot updates the lock in the
+  same PR. It does **not** cover reusable workflows (`jobs.<id>.uses`): pin those by SHA.
+  Run `gh actions-lock --verify` in CI, and never use `--accept-moved` in automation.
+  Installing the extension is a machine change: ask first (verify:
+  https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles).
+- **Without a lockfile, pin every third-party action to a full commit SHA**, with the
+  version as a trailing comment (Dependabot reads and maintains this comment format when
   bumping pins):
 
   ```yaml
@@ -355,8 +372,8 @@ window `T1..T2`:
    count once the code was imported).
 3. **Contain.** Force a known-good version even where transitive:
    - npm `package.json`: `"overrides": { "P": "<known-good>" }`
-   - pnpm: `overrides` (location moved across majors — verify:
-     https://pnpm.io/settings)
+   - pnpm: `overrides:` in `pnpm-workspace.yaml`. In `package.json#pnpm` it does
+     nothing on pnpm ≥ 11: the compromised version stays in the lockfile
    - yarn `package.json`: `"resolutions": { "P": "<known-good>" }`
    Reinstall, confirm the lockfile shows only the pinned version, commit.
 4. **Remove persistence, then rotate credentials.** The 2026-08 keyv/cacheable
