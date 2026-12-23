@@ -1,7 +1,7 @@
 {
   "name": "node-skills",
   "description": "Agent Skills for Node.js, TypeScript, Next.js and React projects - hooks that keep bad AI code out, strict linting and types, tests that can fail, npm packaging, token-free releases, CI and supply-chain hardening.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": {
     "name": "Paldom",
     "url": "https://github.com/Paldom"

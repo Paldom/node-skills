@@ -1,6 +1,6 @@
 ---
 name: node-packaging
-description: Configures npm package artifacts - package.json exports maps, ESM-first vs dual format decisions, tsdown/tsup bundling, publint and arethetypeswrong gates, files whitelist, engines. Use when the user asks to package a library for npm, fix consumer import or type-resolution errors, or check publish-readiness. Not for version bumps, changelogs, releases, or registry auth.
+description: Configures npm package artifacts and answers questions about them - package.json exports maps, ESM-only vs dual ESM/CommonJS, tsdown/tsup bundling, publint and arethetypeswrong gates, files whitelist, engines. Use when the user asks to package a library for npm, fix consumer import or type-resolution errors, or check publish-readiness, however short the question (is a CommonJS build still needed, the dual package hazard, condition order in exports, peerDependencies or not). Not for version bumps, changelogs, releases, or registry auth.
 license: MIT
 argument-hint: [new|fix-exports|check]
 ---

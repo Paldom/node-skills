@@ -1,6 +1,6 @@
 ---
 name: node-project-lint
-description: Adds whole-project checks for Node/TypeScript - Knip for dead code, unused files, exports and dependencies; architecture layer boundaries; circular-import gates with dependency-cruiser. Use when the user asks to find dead code or unused or unlisted dependencies, add Knip, enforce architecture boundaries, or block import cycles. Not for rule or formatter configuration or vulnerability audits.
+description: Adds whole-project checks for Node/TypeScript and answers questions about them - Knip for dead code, unused files, exports and dependencies; architecture layer boundaries; circular-import gates with dependency-cruiser. Use when the user asks to find dead code or unused or unlisted dependencies, add Knip, keep one layer from importing another, or block import cycles, however short the question (which tool, does anybody use this exported function, do import cycles matter). Not for rule or formatter configuration or vulnerability audits.
 license: MIT
 argument-hint: [unused|boundaries|cycles]
 ---

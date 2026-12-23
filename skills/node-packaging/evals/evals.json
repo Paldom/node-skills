@@ -82,6 +82,8 @@
         "recognises that an ESM-only package with engines >=22.12 fails attw's default profile by design",
         "sets the esm-only profile instead of adding a CommonJS build or ignoring single rules"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "do I still need a commonjs build in 2026?"},
+    {"type": "should_trigger", "prompt": "should react be a peerDependency of my component library?"}
   ]
 }

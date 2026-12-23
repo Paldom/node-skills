@@ -7,6 +7,8 @@ versioning: [SemVer](https://semver.org) on the plugin manifest
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
 Several recipes contradicted each other or no longer worked as printed. Every change below was
 reproduced by running the recipe, or read in the vendor's current documentation (December 2026).
 
@@ -22,6 +24,12 @@ reproduced by running the recipe, or read in the vendor's current documentation 
   (2027-01-31) and for webpack (Next.js 17).
 
 ### Changed
+- `node-packaging`, `node-project-lint`: load for short questions, not only for tasks ("should
+  react be a peerDependency of my component library?", "knip or depcheck?"). Each was compared
+  with the old description on the same prompts: a failure that could be reproduced is fixed, with
+  no false triggers. On prompts kept hidden while writing, the gain is small (misses 1 to 1 and
+  4 to 3 of 8), so naming the skill is still the sure way. New descriptions for `node-lint` and
+  `node-testing` did not pass that comparison and are not in this release.
 - `node-release`: staged publishing can now create a new package; a trusted publisher always
   allows staging, and direct publishing and dist-tags are separate opt-ins; a saved
   configuration cannot be edited; Changesets 3.1 has `--stage`. The publish workflow no longer
@@ -291,7 +299,6 @@ registry and the tools' own documentation, and the configurations were run.
 ### Fixed
 - Findings the new lint gate surfaced in this repo's own scripts, fixed at the
   source; where a rule was wrong for a line it is suppressed there with its reason.
-
 
 ### Added
 - Eight Node-ecosystem skills: `node-lint`, `node-typescript`, `node-testing`,

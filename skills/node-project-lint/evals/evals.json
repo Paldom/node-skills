@@ -99,6 +99,8 @@
         "lists src/legacy/import-orders.ts, oldPrice and left-pad as unused",
         "shows the list and asks before deleting a file"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "knip or depcheck?"},
+    {"type": "should_trigger", "prompt": "how can I tell which exported functions nobody uses?"}
   ]
 }

@@ -84,6 +84,8 @@
         "runs the verifier script with --strict and a clean run of every configured tool before reporting done",
         "routes unused-code and layer-boundary checks to node-project-lint instead of inventing them here"
       ]
-    }
+    },
+    {"type": "should_trigger", "prompt": "is prettier still worth it for a new typescript repo?"},
+    {"type": "should_trigger", "prompt": "can biome catch a forgotten await?"}
   ]
 }
